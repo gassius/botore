@@ -64,16 +64,50 @@ const ROUTE_READY_TEST_IDS = {
   FightResult: 'fight-result',
 };
 
+/**
+ * Scenario-specific ready signals (Customise coins stills, etc.).
+ * Keyed as `Route:scenario`.
+ */
+const SCENARIO_READY_TEST_IDS = {
+  'Customise:confirm-purchase': 'customise-confirm-purchase',
+  'Customise:unaffordable': 'customise-unaffordable',
+  'Customise:priced': 'customise-price-paint-hazard',
+};
+
+/**
+ * Parse `WEB_PREVIEW_ROUTES` tokens.
+ * Plain FirstRunRoute ids (`Stable`) or `Route:scenario` (`Customise:confirm-purchase`).
+ * @returns {{ route: string, scenario: string | null, token: string }[]}
+ */
+export function parseWebPreviewRouteTokens(raw) {
+  const parts = String(raw || 'Stable')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  /** @type {{ route: string, scenario: string | null, token: string }[]} */
+  const out = [];
+  const seen = new Set();
+  for (const token of parts) {
+    const colon = token.indexOf(':');
+    let route = token;
+    let scenario = null;
+    if (colon > 0) {
+      route = token.slice(0, colon);
+      scenario = token.slice(colon + 1) || null;
+    }
+    if (!ROUTE_ROOT_TEST_IDS[route]) {
+      throw new Error(`Unknown web-preview route token: ${token}`);
+    }
+    const key = scenario ? `${route}:${scenario}` : route;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ route, scenario, token: key });
+  }
+  return out;
+}
+
 function routesFromEnv() {
-  const raw = process.env.WEB_PREVIEW_ROUTES || 'Stable';
-  return [
-    ...new Set(
-      raw
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-    ),
-  ];
+  return parseWebPreviewRouteTokens(process.env.WEB_PREVIEW_ROUTES || 'Stable');
 }
 
 function headSha() {
@@ -208,22 +242,43 @@ async function assertNoGuardBanners(page, route) {
   }
 }
 
-function captureUrlForRoute(base, route) {
+/**
+ * @param {string} base
+ * @param {string} route
+ * @param {string | null} [scenario]
+ */
+function captureUrlForRoute(base, route, scenario = null) {
   // Prefer the supported design-capture deep link so fixture query params
-  // (`result=victory`, …) flow through parseDesignCaptureUrl. Flat
-  // `?route=&result=` also works once parseWebCaptureSearch forwards them.
-  const deepQuery = route === 'FightResult' || route === 'Replay' ? '?result=victory' : '';
+  // (`result=victory`, `customise=confirm-purchase`, …) flow through
+  // parseDesignCaptureUrl. Flat `?route=&result=` also works once
+  // parseWebCaptureSearch forwards them.
+  const q = new URLSearchParams();
+  if (route === 'FightResult' || route === 'Replay') {
+    q.set('result', 'victory');
+  }
+  if (route === 'Customise' && scenario) {
+    q.set('customise', scenario);
+  }
+  const deepQuery = q.toString() ? `?${q.toString()}` : '';
   const deep = `botore://capture/${route}${deepQuery}`;
   const params = new URLSearchParams({ capture: deep });
   return `${base}/?${params.toString()}`;
 }
 
-async function assertRouteVisible(page, route) {
+/**
+ * @param {import('playwright').Page} page
+ * @param {string} route
+ * @param {string | null} [scenario]
+ */
+async function assertRouteVisible(page, route, scenario = null) {
   const rootId = ROUTE_ROOT_TEST_IDS[route];
   if (!rootId) {
     throw new Error(`No root testID mapping for route ${route}`);
   }
-  const readyId = ROUTE_READY_TEST_IDS[route];
+  const scenarioKey = scenario ? `${route}:${scenario}` : null;
+  const readyId =
+    (scenarioKey && SCENARIO_READY_TEST_IDS[scenarioKey]) || ROUTE_READY_TEST_IDS[route];
+  const label = scenarioKey || route;
 
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {
@@ -231,7 +286,7 @@ async function assertRouteVisible(page, route) {
       const bad = page.getByTestId(badId);
       if (await bad.isVisible().catch(() => false)) {
         throw new Error(
-          `Web preview fail-closed: saw testID=${badId} while capturing ${route} (expected ${rootId})`,
+          `Web preview fail-closed: saw testID=${badId} while capturing ${label} (expected ${rootId})`,
         );
       }
     }
@@ -247,18 +302,22 @@ async function assertRouteVisible(page, route) {
         }
       }
       // Ready (or no ready gate): guard banners must be gone.
-      await assertNoGuardBanners(page, route);
-      await assertRouteHitAtCenter(page, route);
+      await assertNoGuardBanners(page, label);
+      // Confirm-purchase Modal portals outside the route root on web — skip
+      // the center-in-root occlusion check when that scenario is live.
+      if (scenario !== 'confirm-purchase') {
+        await assertRouteHitAtCenter(page, route);
+      }
       return;
     }
     await page.waitForTimeout(500);
   }
   // Prefer a clear fixture-seed error over a generic timeout when a guard stuck.
-  await assertNoGuardBanners(page, route);
+  await assertNoGuardBanners(page, label);
   throw new Error(
     `Web preview fail-closed: timed out waiting for testID=${rootId}${
       readyId ? ` + ${readyId}` : ''
-    } on route ${route}`,
+    } on route ${label}`,
   );
 }
 
@@ -430,22 +489,25 @@ async function main() {
   const page = await context.newPage();
   const written = [];
 
-  for (const route of routes) {
-    const url = captureUrlForRoute(base, route);
-    console.log(`capturing ${route} ← ${url}`);
+  for (const entry of routes) {
+    const { route, scenario, token } = entry;
+    const url = captureUrlForRoute(base, route, scenario);
+    console.log(`capturing ${token} ← ${url}`);
     await page.goto(url, { waitUntil: 'networkidle', timeout: 120_000 });
     await applyPhoneInsets(page);
-    await assertRouteVisible(page, route);
+    await assertRouteVisible(page, route, scenario);
     if (Number.isFinite(settleMs) && settleMs > 0) {
       await page.waitForTimeout(settleMs);
       // Re-apply after settle (SPA remounts can wipe injected chrome).
       await applyPhoneInsets(page);
       // Re-check after settle — auth can still race into the error screen.
-      await assertRouteVisible(page, route);
+      await assertRouteVisible(page, route, scenario);
     }
-    const file = path.join(outDir, `web-${WIDTH}x${HEIGHT}-${route}-${sha}.png`);
+    // Filename uses the token so Customise:priced ≠ Customise.
+    const fileSlug = token.replace(/:/g, '-');
+    const file = path.join(outDir, `web-${WIDTH}x${HEIGHT}-${fileSlug}-${sha}.png`);
     await page.screenshot({ path: file, fullPage: false });
-    await assertScreenshotHasPaint(file, route);
+    await assertScreenshotHasPaint(file, token);
     written.push(file);
     console.log(`wrote ${file}`);
   }
@@ -460,7 +522,7 @@ async function main() {
     `insetsNote=worst-case iPhone top 47 + Android nav bottom 48`,
     `usable≈${usable}pt`,
     `honesty=NOT native acceptance — Expo web / Chromium only`,
-    `routes=${routes.join(',')}`,
+    `routes=${routes.map((r) => r.token).join(',')}`,
     ...written.map((f) => `file=${f}`),
     '',
   ].join('\n');

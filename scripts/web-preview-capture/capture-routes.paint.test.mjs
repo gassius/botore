@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { deflateSync } from 'node:zlib';
 import { describe, it } from 'node:test';
-import { analyzePngPaint, assertPaintNotBlank } from './capture-routes.mjs';
+import {
+  analyzePngPaint,
+  assertPaintNotBlank,
+  parseWebPreviewRouteTokens,
+} from './capture-routes.mjs';
 
 function crc32(buf) {
   let c = ~0;
@@ -82,6 +86,22 @@ function checkerPng(size = 16) {
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
+
+describe('parseWebPreviewRouteTokens', () => {
+  it('parses plain routes and Route:scenario tokens', () => {
+    assert.deepEqual(parseWebPreviewRouteTokens('Stable,Customise:priced'), [
+      { route: 'Stable', scenario: null, token: 'Stable' },
+      { route: 'Customise', scenario: 'priced', token: 'Customise:priced' },
+    ]);
+  });
+
+  it('dedupes and rejects unknown routes', () => {
+    assert.deepEqual(parseWebPreviewRouteTokens('Customise,Customise'), [
+      { route: 'Customise', scenario: null, token: 'Customise' },
+    ]);
+    assert.throws(() => parseWebPreviewRouteTokens('NotARoute'), /Unknown web-preview route/);
+  });
+});
 
 describe('assertPaintNotBlank', () => {
   it('rejects near-uniform / inset-black stats', () => {

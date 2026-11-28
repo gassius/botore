@@ -10,6 +10,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { garageTag } from '../garage-tag/tokens';
 import { coinIconSource } from './coinArt';
 import { coinCopy } from './coinCopy';
+import { coinCutCornerStyle } from './cutCorner';
 import { formatCoins } from './formatCoins';
 import { useCoinBalance } from './useCoinBalance';
 
@@ -108,11 +109,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 10,
+    paddingVertical: 4,
     backgroundColor: garageTag.white,
     borderColor: garageTag.graphite,
     borderWidth: 2,
-    borderRadius: 4,
     overflow: 'hidden',
+    ...coinCutCornerStyle(),
   },
   loading: {
     opacity: 0.5,

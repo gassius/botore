@@ -47,16 +47,34 @@ describe('mapChangedFilesToRoutes', () => {
     );
   });
 
-  it('maps coins module to Stable / CreateBot / Customise / Opponents / FightResult', () => {
+  it('maps coins module to coin surfaces + purchase capture stills', () => {
     const routes = mapChangedFilesToRoutes(['apps/game/src/coins/CoinBalance.tsx']);
-    for (const expected of ['Stable', 'CreateBot', 'Customise', 'Opponents', 'FightResult']) {
+    for (const expected of [
+      'Stable',
+      'CreateBot',
+      'Customise',
+      'Customise:confirm-purchase',
+      'Customise:unaffordable',
+      'Customise:priced',
+      'Opponents',
+      'FightResult',
+    ]) {
       assert.ok(routes.includes(expected), `missing ${expected} in ${routes.join(',')}`);
     }
   });
 
   it('maps coin assets to the same coin surface set', () => {
     const routes = mapChangedFilesToRoutes(['apps/game/assets/coins/coin-20pt@3x.png']);
-    for (const expected of ['Stable', 'CreateBot', 'Customise', 'Opponents', 'FightResult']) {
+    for (const expected of [
+      'Stable',
+      'CreateBot',
+      'Customise',
+      'Customise:confirm-purchase',
+      'Customise:unaffordable',
+      'Customise:priced',
+      'Opponents',
+      'FightResult',
+    ]) {
       assert.ok(routes.includes(expected), `missing ${expected} in ${routes.join(',')}`);
     }
   });

@@ -268,6 +268,21 @@ describe('C7 design-capture helpers', () => {
     );
   });
 
+  it('parses coins Customise purchase capture scenarios', () => {
+    expect(parseDesignCaptureUrl('botore://capture/Customise?customise=confirm-purchase')).toEqual(
+      expect.objectContaining({ route: 'Customise', customiseScenario: 'confirm-purchase' }),
+    );
+    expect(parseDesignCaptureUrl('botore://capture/Customise?customise=unaffordable')).toEqual(
+      expect.objectContaining({ route: 'Customise', customiseScenario: 'unaffordable' }),
+    );
+    expect(parseDesignCaptureUrl('botore://capture/Customise?customise=priced')).toEqual(
+      expect.objectContaining({ route: 'Customise', customiseScenario: 'priced' }),
+    );
+    expect(buildDesignCaptureUrl('Customise', { customiseScenario: 'confirm-purchase' })).toBe(
+      `${DESIGN_CAPTURE_SCHEME}://capture/Customise?customise=confirm-purchase`,
+    );
+  });
+
   it('parses D4 Ranking bots/botores/empty/loading capture scenarios', () => {
     expect(parseDesignCaptureUrl('botore://capture/Ranking?ranking=bots')).toEqual(
       expect.objectContaining({ route: 'Ranking', rankingScenario: 'bots' }),

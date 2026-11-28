@@ -4,10 +4,17 @@ import { shouldPlayEquipCue, shouldPlaySelectCue } from '../../audio';
 import { useTrialUiAudio } from '../../audio/useTrialUiAudio';
 import { BotAssemblerSlot } from '../../bot/BotAssemblerSlot';
 import { HEAVIEST_SHAPES, SHAPE_SLOTS, shapePartId } from '../../assembler/shapes';
-import { CoinBalance, ConfirmPurchaseModal, coinCopy, useCoinBalance } from '../../coins';
+import {
+  CoinBalance,
+  CoinPrice,
+  ConfirmPurchaseModal,
+  coinCopy,
+  useCoinBalance,
+} from '../../coins';
 import {
   Nameplate,
   PartPickerStrip,
+  type PartPickerCard,
   PrimaryButton,
   SecondaryButton,
   ScreenChrome,
@@ -76,6 +83,12 @@ export function CustomiseScreen(props: {
   const showConfirmPurchase =
     isDesignCaptureEnabled() && customiseCaptureScenario === 'confirm-purchase';
   const showUnaffordable = isDesignCaptureEnabled() && customiseCaptureScenario === 'unaffordable';
+  const showPricedTiles =
+    isDesignCaptureEnabled() &&
+    (customiseCaptureScenario === 'confirm-purchase' ||
+      customiseCaptureScenario === 'unaffordable' ||
+      customiseCaptureScenario === 'priced');
+  /** Affordable demo price; unaffordable uses a high tag so the error colours show. */
   const capturePrice = showUnaffordable ? 9999 : 80;
   /** D7 nameplate pencil — pending until Equip calls rename_owned_character. */
   const [nameEditing, setNameEditing] = useState(false);
@@ -216,6 +229,23 @@ export function CustomiseScreen(props: {
       console.log('BOTORE_CAPTURE_CUSTOMISE:paint-hazard');
       return;
     }
+    // Coins design-capture: Paint tab with Hazard in view (priced / modal / toast).
+    if (
+      customiseCaptureScenario === 'confirm-purchase' ||
+      customiseCaptureScenario === 'unaffordable' ||
+      customiseCaptureScenario === 'priced'
+    ) {
+      lastCaptureScenario.current = customiseCaptureScenario;
+      if (loadout.dirty) discard();
+      clearEquipFlash();
+      setTab('paint');
+      const hazardIdx = PROOF_PAINTS.findIndex((p) => p.partId === 'paint-hazard');
+      setCapturePickerIndex(Math.max(0, hazardIdx));
+      // Keep an owned paint selected so Hazard stays unowned + priced.
+      selectPaint(paintCatalogueId('oxide'));
+      console.log(`BOTORE_CAPTURE_CUSTOMISE:${customiseCaptureScenario}`);
+      return;
+    }
     if (customiseCaptureScenario === 'weapon-unlocked') {
       lastCaptureScenario.current = customiseCaptureScenario;
       if (loadout.dirty) discard();
@@ -315,7 +345,31 @@ export function CustomiseScreen(props: {
     () => (isShapeSlot(tab) && previewShapeId ? buildShapePickerCards(tab, previewShapeId) : []),
     [tab, previewShapeId],
   );
-  const activeCards = isShapeSlot(tab) ? shapeCards : tab === 'paint' ? paintCards : weaponCards;
+  /** Design-capture: mark Hazard (and Racing) as buyable unowned with CoinPrice. */
+  const capturePaintCards = useMemo((): PartPickerCard[] => {
+    if (!showPricedTiles) return paintCards;
+    const balance = coinBalance > 0 ? coinBalance : 200;
+    return paintCards.map((card) => {
+      if (card.id !== 'paint-hazard' && card.id !== 'paint-racing') return card;
+      return {
+        ...card,
+        selected: false,
+        priceNode: (
+          <CoinPrice
+            price={capturePrice}
+            balance={balance}
+            size="tile"
+            testID={`customise-price-${card.id}`}
+          />
+        ),
+      };
+    });
+  }, [showPricedTiles, paintCards, coinBalance, capturePrice]);
+  const activeCards = isShapeSlot(tab)
+    ? shapeCards
+    : tab === 'paint'
+      ? capturePaintCards
+      : weaponCards;
   const ownedCount = isShapeSlot(tab)
     ? PROOF_SHAPES[tab].length
     : tab === 'paint'
@@ -637,7 +691,7 @@ export function CustomiseScreen(props: {
         </View>
       </ScreenChrome>
       <ConfirmPurchaseModal
-        visible={showConfirmPurchase || showUnaffordable}
+        visible={showConfirmPurchase}
         price={capturePrice}
         balance={coinBalance > 0 ? coinBalance : 200}
         itemName="Hazard"

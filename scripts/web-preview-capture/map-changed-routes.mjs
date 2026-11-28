@@ -44,7 +44,17 @@ const RULES = [
   { re: /apps\/game\/src\/session-failure\//, routes: ['Opponents', 'Ranking'] },
   {
     re: /apps\/game\/src\/coins\/|apps\/game\/assets\/coins\//,
-    routes: ['Stable', 'CreateBot', 'Customise', 'Opponents', 'FightResult'],
+    // Coin surfaces + design-capture purchase stills (confirm / unaffordable / priced).
+    routes: [
+      'Stable',
+      'CreateBot',
+      'Customise',
+      'Customise:confirm-purchase',
+      'Customise:unaffordable',
+      'Customise:priced',
+      'Opponents',
+      'FightResult',
+    ],
   },
   { re: /apps\/game\/src\/garage\/screens\/.*[Cc]reate/, routes: ['CreateBot'] },
   {

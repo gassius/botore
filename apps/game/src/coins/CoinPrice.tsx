@@ -6,6 +6,7 @@ import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { garageTag } from '../garage-tag/tokens';
 import { coinIconSource, type CoinIconSize } from './coinArt';
+import { coinCutCornerStyle } from './cutCorner';
 import { formatCoins } from './formatCoins';
 
 export type CoinPriceProps = {
@@ -62,9 +63,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     borderWidth: 2,
-    borderRadius: 4,
     borderColor: garageTag.graphite,
     paddingHorizontal: 6,
+    overflow: 'hidden',
+    ...coinCutCornerStyle(),
   },
   tile: {
     height: 20,

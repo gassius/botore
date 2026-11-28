@@ -843,6 +843,16 @@ console.log('SMOKE-OK prepare_fight_context');
     if (!coinRpcBody.ok || typeof coinRpcBody.balance !== 'number') {
       fail(`get_coin_balance unexpected: ${coinRpc}`);
     }
+    // Free a slot after the coins persist so later edge combat-v1 is not 409.
+    psql(`
+      update fight_allowances set used_at = null
+       where fight_allowance_id = (
+         select fight_allowance_id from fight_allowances
+          where account_id='${DEV_ACCOUNT_ID}' and utc_day='${coinDay}'
+            and used_at is not null
+          order by slot_index limit 1
+       );
+    `);
     console.log('SMOKE-OK coins award + idempotent retry + get_coin_balance');
   }
 

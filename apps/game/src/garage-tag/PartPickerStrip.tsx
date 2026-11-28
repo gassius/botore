@@ -28,6 +28,11 @@ export type PartPickerCard = {
   readonly paintAlias?: string;
   /** A4 shape signature tile (head / chest / forearm / shin). */
   readonly shapeThumbnail?: ImageSourcePropType;
+  /**
+   * Buyable unowned tile: caller-supplied CoinPrice (top-left). Owned tiles
+   * omit this and keep the selection check. Capture-only / future shop.
+   */
+  readonly priceNode?: React.ReactNode;
 };
 
 export type PartPickerStripProps = {
@@ -72,7 +77,8 @@ export function PartPickerStrip({
       testID={testID}
       renderItem={({ item: card }) => {
         const locked = card.locked === true;
-        const selected = card.selected && !locked;
+        const priced = !locked && card.priceNode != null;
+        const selected = card.selected && !locked && !priced;
         const paintAlias = card.paintAlias;
         const paintTile = paintAlias && !card.weaponGlyph ? paintSwatchSource(paintAlias) : null;
         return (
@@ -83,6 +89,7 @@ export function PartPickerStrip({
               card.label,
               selected ? 'selected' : null,
               locked ? 'coming soon' : null,
+              priced ? 'priced' : null,
               card.patternTag ? 'pattern' : null,
             ]
               .filter(Boolean)
@@ -103,6 +110,11 @@ export function PartPickerStrip({
                 <Text style={styles.soonText} allowFontScaling>
                   Coming soon
                 </Text>
+              </View>
+            ) : null}
+            {priced ? (
+              <View style={styles.priceTag} testID={`part-card-price-${card.id}`}>
+                {card.priceNode}
               </View>
             ) : null}
             {card.patternTag && !locked ? (
@@ -157,7 +169,8 @@ export function PartPickerStrip({
             >
               {card.label}
             </Text>
-            <SelectionCheck selected={selected} style={styles.check} />
+            {/* Owned tiles keep the check and drop the price (spec). */}
+            {!priced ? <SelectionCheck selected={selected} style={styles.check} /> : null}
           </Pressable>
         );
       }}
@@ -200,6 +213,12 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     shadowOpacity: 0,
     elevation: 0,
+  },
+  priceTag: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    zIndex: 2,
   },
   art: {
     height: 98,

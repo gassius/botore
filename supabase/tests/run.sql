@@ -5393,6 +5393,20 @@ begin
   perform tests.assert((v_res->>'coinsAwarded')::integer = 0, '0044 missing battle awards 0');
   raise notice 'TEST-OK coins get_battle_coin_award';
 
+  -- Restore today's slots (match F3) so smoke / Edge combat-v1 still have quota.
+  update public.fight_allowances
+     set used_at = null
+   where account_id = v_dev
+     and utc_day = v_day;
+  perform tests.assert(
+    (
+      select count(*) from public.fight_allowances
+       where account_id = v_dev and utc_day = v_day and used_at is null
+    ) = 3,
+    '0044 seed allowances restored for post-test smoke'
+  );
+  raise notice 'TEST-OK coins fight allowances restored';
+
   perform set_config('request.jwt.claim.sub', '', true);
   perform set_config('request.jwt.claim.role', '', true);
 end $$;
