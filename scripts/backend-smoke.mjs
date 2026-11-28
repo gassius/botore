@@ -567,10 +567,19 @@ console.log('SMOKE-OK prepare_fight_context');
     typeof allow.fightsRemaining !== 'number' ||
     typeof allow.limit !== 'number' ||
     typeof allow.scope !== 'string' ||
-    typeof allow.refillPolicy !== 'string' ||
-    typeof allow.nextRefillAt !== 'string'
+    typeof allow.refillPolicy !== 'string'
   ) {
     fail(`get_fight_allowance_summary unexpected: ${allowJson}`);
+  }
+  // Rolling full quota: nextRefillAt is null (timer stopped). Below max requires ISO string.
+  if (allow.fightsRemaining >= allow.limit) {
+    if (allow.nextRefillAt !== null && allow.nextRefillAt !== undefined) {
+      fail(`get_fight_allowance_summary nextRefillAt must be null when full: ${allowJson}`);
+    }
+  } else if (typeof allow.nextRefillAt !== 'string' || allow.nextRefillAt.length < 10) {
+    fail(
+      `get_fight_allowance_summary nextRefillAt must be ISO string when below max: ${allowJson}`,
+    );
   }
   console.log('SMOKE-OK client-read RPCs (owned / roster / allowance+E3 quota)');
 }
@@ -589,9 +598,20 @@ console.log('SMOKE-OK prepare_fight_context');
   const checksum = 'cd'.repeat(32);
   const inputHash = 'ef'.repeat(32);
   const key = `smoke-persist-${Date.now()}`;
-  const usedBefore = Number(
+  // Rolling quota consumes fight_quota_state, not daily fight_allowances.used_at.
+  const quotaBefore = psql(
+    `select coalesce(
+        (select stored_count::text || '|' || coalesce(recharge_anchor_at::text, '')
+           from fight_quota_state where account_id='${DEV_ACCOUNT_ID}'),
+        'missing'
+      )`,
+  );
+  const storedBefore = Number(
     psql(
-      `select count(*) from fight_allowances where account_id='${DEV_ACCOUNT_ID}' and utc_day='${day}' and used_at is not null`,
+      `select coalesce(
+          (select stored_count from fight_quota_state where account_id='${DEV_ACCOUNT_ID}'),
+          3
+        )`,
     ),
   );
   const ledgerBefore = Number(
@@ -640,12 +660,37 @@ console.log('SMOKE-OK prepare_fight_context');
   if (persistBody.repeated) fail('first persist should not be repeated');
   if (persistBody.xpAwarded !== 2) fail(`expected xpAwarded=2, got ${persistBody.xpAwarded}`);
 
-  const usedAfter = Number(
+  const quotaAfter = psql(
+    `select coalesce(
+        (select stored_count::text || '|' || coalesce(recharge_anchor_at::text, '')
+           from fight_quota_state where account_id='${DEV_ACCOUNT_ID}'),
+        'missing'
+      )`,
+  );
+  const storedAfter = Number(
     psql(
-      `select count(*) from fight_allowances where account_id='${DEV_ACCOUNT_ID}' and utc_day='${day}' and used_at is not null`,
+      `select coalesce(
+          (select stored_count from fight_quota_state where account_id='${DEV_ACCOUNT_ID}'),
+          -1
+        )`,
     ),
   );
-  if (usedAfter !== usedBefore + 1) fail(`expected +1 used allowance, ${usedBefore}→${usedAfter}`);
+  if (storedAfter !== storedBefore - 1) {
+    fail(
+      `expected fight_quota_state.stored_count ${storedBefore}→${storedBefore - 1}, got ${storedAfter}`,
+    );
+  }
+  if (quotaAfter === quotaBefore) {
+    fail(`expected fight_quota_state to change after consume (${quotaBefore})`);
+  }
+  // First spend from full starts the timer (anchor set). Later spends keep it.
+  const anchorAfter = psql(
+    `select recharge_anchor_at is not null
+       from fight_quota_state where account_id='${DEV_ACCOUNT_ID}'`,
+  );
+  if (anchorAfter !== 't' && storedAfter < 3) {
+    fail(`expected recharge_anchor_at set when below max after consume`);
+  }
 
   const retryBattle = psql(`select gen_random_uuid()`);
   const retrySql = `
@@ -689,12 +734,16 @@ console.log('SMOKE-OK prepare_fight_context');
   if (!retryBody.ok || !retryBody.repeated) fail(`retry should be repeated: ${retryOut}`);
   if (retryBody.battleId !== battleId) fail('retry must return original battleId');
 
-  const usedRetry = Number(
-    psql(
-      `select count(*) from fight_allowances where account_id='${DEV_ACCOUNT_ID}' and utc_day='${day}' and used_at is not null`,
-    ),
+  const quotaRetry = psql(
+    `select coalesce(
+        (select stored_count::text || '|' || coalesce(recharge_anchor_at::text, '')
+           from fight_quota_state where account_id='${DEV_ACCOUNT_ID}'),
+        'missing'
+      )`,
   );
-  if (usedRetry !== usedAfter) fail('retry consumed an extra allowance');
+  if (quotaRetry !== quotaAfter) {
+    fail(`retry must not change fight_quota_state (${quotaAfter}→${quotaRetry})`);
+  }
   const ledgerAfter = Number(
     psql(`select count(*) from progression_ledger where account_id='${DEV_ACCOUNT_ID}'`),
   );

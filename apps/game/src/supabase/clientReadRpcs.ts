@@ -54,8 +54,8 @@ export type FightAllowanceSummaryRpcOk = {
   readonly limit: number;
   readonly scope: 'player' | 'bot';
   readonly refillPolicy: 'daily_utc_midnight' | 'rolling_per_fight';
-  /** ISO-8601 UTC instant for the next refill clock. */
-  readonly nextRefillAt: string;
+  /** ISO-8601 UTC instant for the next refill clock; null when full. */
+  readonly nextRefillAt: string | null;
   readonly utcDay: string;
   /** Alias of fightsRemaining (pre-E3 clients). */
   readonly allowancesRemaining: number;

@@ -558,10 +558,24 @@ begin
       'allowance consumed once'
     );
 
-    select count(*) into v_used
-      from public.fight_allowances
-     where account_id = v_account and utc_day = v_day and used_at is not null;
-    perform tests.assert(v_used >= 1, 'at least one allowance marked used');
+    -- Rolling (live): consume is fight_quota_state, not daily slots.
+    -- Daily fixtures still mark fight_allowances.used_at.
+    if (
+      select refill_policy from public.fight_quota_config where id = true
+    ) = 'rolling_per_fight' then
+      perform tests.assert(
+        (
+          select stored_count from public.fight_quota_state
+           where account_id = v_account
+        ) = v_allow_before - 1,
+        'rolling state decremented once'
+      );
+    else
+      select count(*) into v_used
+        from public.fight_allowances
+       where account_id = v_account and utc_day = v_day and used_at is not null;
+      perform tests.assert(v_used >= 1, 'at least one allowance marked used');
+    end if;
 
     select count(*) into v_ledger
       from public.progression_ledger
@@ -670,18 +684,26 @@ begin
       raise notice 'TEST-OK persist_fight_result atomic rollback on failure';
     end;
 
-    -- Concurrency-ish: two different keys consume distinct slots; third ok; fourth exhausts.
+    -- Concurrency-ish: two different keys consume remaining quota; fourth exhausts.
     declare
       v_k2 text := 'f3-persist-key-002';
       v_k3 text := 'f3-persist-key-003';
       v_k4 text := 'f3-persist-key-004';
       v_b uuid;
       v_remaining int;
+      v_policy text;
     begin
-      -- First fight already consumed one slot. Consume remaining (up to 2 more for today).
-      select count(*) into v_remaining
-        from public.fight_allowances
-       where account_id = v_account and utc_day = v_day and used_at is null;
+      select refill_policy into v_policy from public.fight_quota_config where id = true;
+      -- First fight already consumed one. Consume remaining (up to 2 more).
+      if v_policy = 'rolling_per_fight' then
+        select stored_count into v_remaining
+          from public.fight_quota_state
+         where account_id = v_account;
+      else
+        select count(*) into v_remaining
+          from public.fight_allowances
+         where account_id = v_account and utc_day = v_day and used_at is null;
+      end if;
 
       if v_remaining >= 1 then
         v_b := gen_random_uuid();
@@ -702,9 +724,15 @@ begin
         perform tests.assert((v_res->>'xpAwarded')::integer = 1, 'loss awards 1 XP');
       end if;
 
-      select count(*) into v_remaining
-        from public.fight_allowances
-       where account_id = v_account and utc_day = v_day and used_at is null;
+      if v_policy = 'rolling_per_fight' then
+        select stored_count into v_remaining
+          from public.fight_quota_state
+         where account_id = v_account;
+      else
+        select count(*) into v_remaining
+          from public.fight_allowances
+         where account_id = v_account and utc_day = v_day and used_at is null;
+      end if;
 
       if v_remaining >= 1 then
         v_b := gen_random_uuid();
@@ -852,18 +880,29 @@ begin
       raise notice 'TEST-OK backend health persistence + admin_recent_battles';
     end;
 
-    -- Restore today's slots so smoke / Edge / Fastify integration still see
-    -- an eligible fighter after this suite intentionally exhausts allowance.
+    -- Restore today's slots + rolling state so later suites stay eligible.
     update public.fight_allowances
        set used_at = null
      where account_id = v_account
        and utc_day = v_day;
+    insert into public.fight_quota_state (account_id, stored_count, recharge_anchor_at, updated_at)
+    values (v_account, 3, null, now())
+    on conflict (account_id) do update
+      set stored_count = 3,
+          recharge_anchor_at = null,
+          updated_at = now();
     perform tests.assert(
       (
         select count(*) from public.fight_allowances
          where account_id = v_account and utc_day = v_day and used_at is null
       ) = 3,
       'seed allowances restored for post-test smoke'
+    );
+    perform tests.assert(
+      (
+        select stored_count from public.fight_quota_state where account_id = v_account
+      ) = 3,
+      'rolling state restored for post-test smoke'
     );
     raise notice 'TEST-OK fight allowances restored after F3 suite';
   end;
@@ -1995,11 +2034,17 @@ begin
   select v_other, (now() at time zone 'utc')::date, s
     from generate_series(1, 3) as s
   on conflict do nothing;
-  -- Exhaust caller's slots so a leak of v_other's 3 would inflate remaining.
+  -- Exhaust caller's quota so a leak of v_other's 3 would inflate remaining.
   update public.fight_allowances
      set used_at = now()
    where account_id = v_account
      and utc_day = (now() at time zone 'utc')::date;
+  insert into public.fight_quota_state (account_id, stored_count, recharge_anchor_at, updated_at)
+  values (v_account, 0, now(), now())
+  on conflict (account_id) do update
+    set stored_count = 0,
+        recharge_anchor_at = now(),
+        updated_at = now();
 
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   perform set_config('request.jwt.claim.sub', v_account::text, true);
@@ -2016,6 +2061,12 @@ begin
      set used_at = null
    where account_id = v_account
      and utc_day = (now() at time zone 'utc')::date;
+  insert into public.fight_quota_state (account_id, stored_count, recharge_anchor_at, updated_at)
+  values (v_account, 3, null, now())
+  on conflict (account_id) do update
+    set stored_count = 3,
+        recharge_anchor_at = null,
+        updated_at = now();
   raise notice 'TEST-OK B get_fight_allowance_summary denies cross-account';
 
   -- Negative: anon cannot execute any of the three RPCs
@@ -3500,23 +3551,40 @@ begin
 end $$;
 
 -- =========================================================================
--- E3: server-driven fight quota (0032_fight_quota_config)
+-- E3 / 0043: fight quota config + 30-minute rolling recharge
 -- =========================================================================
 do $$
 declare
   v_account uuid := '00000000-0000-4000-8000-000000000001';
   v_res jsonb;
+  v_ctx jsonb;
   v_day date := (now() at time zone 'utc')::date;
   v_next text;
-  v_rolling_next timestamptz;
   v_cfg_limit integer;
   v_cfg_scope text;
   v_cfg_policy text;
+  v_cfg_rolling integer;
+  v_anchor timestamptz := timestamptz '2026-11-28T12:00:00Z';
+  v_comp record;
+  v_now timestamptz;
+  v_battle uuid;
+  v_seed text := repeat('ab', 16);
+  v_checksum text := repeat('cd', 32);
+  v_input_hash text := repeat('ef', 32);
+  v_attacker jsonb;
+  v_defender jsonb;
+  v_atk_loadout uuid;
+  v_def_loadout uuid;
+  v_stored integer;
+  v_state_anchor timestamptz;
 begin
-  -- Config table exists; authenticated has no direct SELECT (RPC-only).
   perform tests.assert(
     to_regclass('public.fight_quota_config') is not null,
     'fight_quota_config table exists'
+  );
+  perform tests.assert(
+    to_regclass('public.fight_quota_state') is not null,
+    'fight_quota_state table exists'
   );
   perform tests.assert(
     not has_table_privilege('authenticated', 'public.fight_quota_config', 'SELECT'),
@@ -3526,16 +3594,321 @@ begin
     not has_table_privilege('anon', 'public.fight_quota_config', 'SELECT'),
     'anon must not SELECT fight_quota_config'
   );
+  perform tests.assert(
+    not has_table_privilege('authenticated', 'public.fight_quota_state', 'SELECT'),
+    'authenticated must not SELECT fight_quota_state'
+  );
+  perform tests.assert(
+    not has_table_privilege('authenticated', 'public.fight_quota_state', 'INSERT'),
+    'authenticated must not INSERT fight_quota_state'
+  );
+  perform tests.assert(
+    not has_table_privilege('authenticated', 'public.fight_quota_state', 'UPDATE'),
+    'authenticated must not UPDATE fight_quota_state'
+  );
+  perform tests.assert(
+    not has_table_privilege('anon', 'public.fight_quota_state', 'SELECT'),
+    'anon must not SELECT fight_quota_state'
+  );
 
-  select fight_limit, scope, refill_policy
-    into v_cfg_limit, v_cfg_scope, v_cfg_policy
+  select fight_limit, scope, refill_policy, rolling_refill_seconds
+    into v_cfg_limit, v_cfg_scope, v_cfg_policy, v_cfg_rolling
     from public.fight_quota_config
    where id = true;
-  perform tests.assert(v_cfg_limit = 3, 'default fight_limit=3');
-  perform tests.assert(v_cfg_scope = 'player', 'default scope=player');
-  perform tests.assert(v_cfg_policy = 'daily_utc_midnight', 'default refill_policy=daily_utc_midnight');
+  perform tests.assert(v_cfg_limit = 3, 'live fight_limit=3');
+  perform tests.assert(v_cfg_scope = 'player', 'live scope=player');
+  perform tests.assert(v_cfg_policy = 'rolling_per_fight', 'live refill_policy=rolling_per_fight');
+  perform tests.assert(v_cfg_rolling = 1800, 'live rolling_refill_seconds=1800');
 
-  -- Ensure today slots exist for the seed account.
+  -- Reset rolling state to full for summary tests.
+  insert into public.fight_quota_state (account_id, stored_count, recharge_anchor_at, updated_at)
+  values (v_account, 3, null, now())
+  on conflict (account_id) do update
+    set stored_count = 3,
+        recharge_anchor_at = null,
+        updated_at = now();
+
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', v_account::text, true);
+  set local role authenticated;
+
+  v_res := public.get_fight_allowance_summary();
+  perform tests.assert((v_res->>'ok')::boolean, 'E3 summary ok');
+  perform tests.assert((v_res->>'fightsRemaining')::integer = 3, 'full: remaining=3');
+  perform tests.assert((v_res->>'limit')::integer = 3, 'limit from config');
+  perform tests.assert(v_res->>'scope' = 'player', 'scope from config');
+  perform tests.assert(v_res->>'refillPolicy' = 'rolling_per_fight', 'policy from config');
+  perform tests.assert(v_res->>'nextRefillAt' is null, 'full: nextRefillAt is null');
+  perform tests.assert(
+    (v_res->>'allowancesRemaining')::integer = (v_res->>'fightsRemaining')::integer,
+    'allowancesRemaining aliases fightsRemaining'
+  );
+  perform tests.assert(v_res->>'utcDay' = v_day::text, 'utcDay is server UTC today');
+  reset role;
+
+  -- Pure compute helper: full / partial / exact 30-min / cap / mid-interval remainder.
+  select * into v_comp
+    from public.fight_quota_compute(3, null, 3, 1800, v_anchor);
+  perform tests.assert(v_comp.available = 3, 'compute full available=3');
+  perform tests.assert(v_comp.next_recharge_at is null, 'compute full next=null');
+  perform tests.assert(v_comp.settled_anchor is null, 'compute full anchor=null');
+
+  select * into v_comp
+    from public.fight_quota_compute(2, v_anchor, 3, 1800, v_anchor + interval '29 minutes 59 seconds');
+  perform tests.assert(v_comp.available = 2, 'compute +29:59 still 2');
+  perform tests.assert(v_comp.accrued = 0, 'compute +29:59 accrued=0');
+  perform tests.assert(
+    v_comp.next_recharge_at = v_anchor + interval '30 minutes',
+    'compute +29:59 next = anchor+30m'
+  );
+
+  select * into v_comp
+    from public.fight_quota_compute(2, v_anchor, 3, 1800, v_anchor + interval '30 minutes');
+  perform tests.assert(v_comp.available = 3, 'compute +30:00 available=3');
+  perform tests.assert(v_comp.settled_anchor is null, 'compute +30:00 settles full');
+  perform tests.assert(v_comp.next_recharge_at is null, 'compute +30:00 next=null');
+
+  -- From 0 after three spends: +59:59 → 1; +90:00 → capped at 3.
+  select * into v_comp
+    from public.fight_quota_compute(0, v_anchor, 3, 1800, v_anchor + interval '59 minutes 59 seconds');
+  perform tests.assert(v_comp.available = 1, 'compute +59:59 available=1');
+  perform tests.assert(v_comp.accrued = 1, 'compute +59:59 accrued=1');
+  perform tests.assert(
+    v_comp.settled_anchor = v_anchor + interval '30 minutes',
+    'compute +59:59 settled_anchor advanced by one interval'
+  );
+  perform tests.assert(
+    v_comp.next_recharge_at = v_anchor + interval '60 minutes',
+    'compute +59:59 next = anchor+60m'
+  );
+
+  select * into v_comp
+    from public.fight_quota_compute(0, v_anchor, 3, 1800, v_anchor + interval '90 minutes');
+  perform tests.assert(v_comp.available = 3, 'compute +90:00 capped at max');
+  perform tests.assert(v_comp.settled_stored = 3, 'compute +90:00 settled_stored=3');
+  perform tests.assert(v_comp.settled_anchor is null, 'compute +90:00 anchor cleared');
+  perform tests.assert(v_comp.next_recharge_at is null, 'compute +90:00 next=null');
+
+  -- Mid-interval consume keeps remainder: 10 min in, next still 20 min later.
+  select * into v_comp
+    from public.fight_quota_compute(1, v_anchor, 3, 1800, v_anchor + interval '10 minutes');
+  perform tests.assert(v_comp.available = 1, 'mid-interval available unchanged');
+  perform tests.assert(v_comp.settled_anchor = v_anchor, 'mid-interval anchor unchanged');
+  perform tests.assert(
+    v_comp.next_recharge_at = v_anchor + interval '30 minutes',
+    'mid-interval next keeps remainder (20m left)'
+  );
+
+  -- Never exceed fight_limit.
+  select * into v_comp
+    from public.fight_quota_compute(2, v_anchor, 3, 1800, v_anchor + interval '120 minutes');
+  perform tests.assert(v_comp.available = 3, 'cap: never exceed fight_limit');
+
+  -- Inconsistent null anchor below max → treat as now, no instant refill.
+  select * into v_comp
+    from public.fight_quota_compute(1, null, 3, 1800, v_anchor);
+  perform tests.assert(v_comp.available = 1, 'inconsistent null anchor: no instant refill');
+  perform tests.assert(v_comp.settled_anchor = v_anchor, 'inconsistent null anchor → now');
+  perform tests.assert(
+    v_comp.next_recharge_at = v_anchor + interval '30 minutes',
+    'inconsistent null anchor next = now+interval'
+  );
+
+  -- App-close simulation: only advance p_now; remaining matches formula.
+  insert into public.fight_quota_state (account_id, stored_count, recharge_anchor_at, updated_at)
+  values (v_account, 0, v_anchor, now())
+  on conflict (account_id) do update
+    set stored_count = 0,
+        recharge_anchor_at = v_anchor,
+        updated_at = now();
+  v_now := v_anchor + interval '45 minutes';
+  select * into v_comp
+    from public.fight_quota_rolling_snapshot(v_account, v_now);
+  perform tests.assert(v_comp.available = 1, 'app-close sim: +45m → available=1');
+  perform tests.assert(
+    v_comp.next_recharge_at = v_anchor + interval '60 minutes',
+    'app-close sim: next = anchor+60m'
+  );
+
+  -- First spend from full starts anchor; later spends do not reset it.
+  insert into public.fight_quota_state (account_id, stored_count, recharge_anchor_at, updated_at)
+  values (v_account, 3, null, now())
+  on conflict (account_id) do update
+    set stored_count = 3,
+        recharge_anchor_at = null,
+        updated_at = now();
+
+  select loadout_version_id into v_atk_loadout
+    from public.current_bot_loadouts where character_id = 'player-hero';
+  select loadout_version_id into v_def_loadout
+    from public.current_bot_loadouts where character_id = 'opp-sir-bot';
+  v_attacker := jsonb_build_object(
+    'characterId', 'player-hero',
+    'hp', 30,
+    'weaponKind', 'sword',
+    'weaponPower', 3,
+    'loadoutVersionId', v_atk_loadout
+  );
+  v_defender := jsonb_build_object(
+    'characterId', 'opp-sir-bot',
+    'hp', 30,
+    'weaponKind', 'sword',
+    'weaponPower', 3,
+    'loadoutVersionId', v_def_loadout
+  );
+
+  perform set_config('request.jwt.claim.role', 'service_role', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+
+  v_battle := gen_random_uuid();
+  v_res := public.persist_fight_result(
+    v_account, 'e3-recharge-spend-1', 'opp-sir-bot', v_battle, v_seed, 'combat-v1',
+    jsonb_build_object(
+      'replayVersion', 1, 'rulesVersion', 'combat-v1',
+      'battleId', v_battle, 'seed', v_seed,
+      'inputHash', v_input_hash, 'checksum', v_checksum,
+      'fighters', '[]'::jsonb, 'events', '[]'::jsonb,
+      'outcome', jsonb_build_object(
+        'winner', 'player-hero', 'loser', 'opp-sir-bot', 'reason', 'defeat'
+      )
+    ),
+    v_attacker, v_defender, v_day
+  );
+  perform tests.assert((v_res->>'ok')::boolean, 'first spend from full ok');
+  perform tests.assert((v_res->>'allowancesRemaining')::integer = 2, 'after first spend remaining=2');
+
+  select stored_count, recharge_anchor_at
+    into v_stored, v_state_anchor
+    from public.fight_quota_state
+   where account_id = v_account;
+  perform tests.assert(v_stored = 2, 'first spend stored=2');
+  perform tests.assert(v_state_anchor is not null, 'first spend starts anchor');
+
+  -- Second + third spends while timer runs: anchor unchanged.
+  v_battle := gen_random_uuid();
+  v_res := public.persist_fight_result(
+    v_account, 'e3-recharge-spend-2', 'opp-sir-bot', v_battle, v_seed, 'combat-v1',
+    jsonb_build_object(
+      'replayVersion', 1, 'rulesVersion', 'combat-v1',
+      'battleId', v_battle, 'seed', v_seed,
+      'inputHash', v_input_hash, 'checksum', v_checksum,
+      'fighters', '[]'::jsonb, 'events', '[]'::jsonb,
+      'outcome', jsonb_build_object(
+        'winner', 'player-hero', 'loser', 'opp-sir-bot', 'reason', 'defeat'
+      )
+    ),
+    v_attacker, v_defender, v_day
+  );
+  perform tests.assert((v_res->>'ok')::boolean, 'second spend ok');
+  perform tests.assert(
+    (select recharge_anchor_at from public.fight_quota_state where account_id = v_account)
+      = v_state_anchor,
+    'second spend does not reset anchor'
+  );
+
+  v_battle := gen_random_uuid();
+  v_res := public.persist_fight_result(
+    v_account, 'e3-recharge-spend-3', 'opp-sir-bot', v_battle, v_seed, 'combat-v1',
+    jsonb_build_object(
+      'replayVersion', 1, 'rulesVersion', 'combat-v1',
+      'battleId', v_battle, 'seed', v_seed,
+      'inputHash', v_input_hash, 'checksum', v_checksum,
+      'fighters', '[]'::jsonb, 'events', '[]'::jsonb,
+      'outcome', jsonb_build_object(
+        'winner', 'player-hero', 'loser', 'opp-sir-bot', 'reason', 'defeat'
+      )
+    ),
+    v_attacker, v_defender, v_day
+  );
+  perform tests.assert((v_res->>'ok')::boolean, 'third spend ok');
+  perform tests.assert((v_res->>'allowancesRemaining')::integer = 0, 'after three spends remaining=0');
+  perform tests.assert(
+    (select recharge_anchor_at from public.fight_quota_state where account_id = v_account)
+      = v_state_anchor,
+    'third spend does not reset original anchor'
+  );
+
+  -- Mid-interval remainder: set anchor 10m ago at stored=1; summary next = anchor+30m.
+  v_now := now();
+  insert into public.fight_quota_state (account_id, stored_count, recharge_anchor_at, updated_at)
+  values (v_account, 1, v_now - interval '10 minutes', v_now)
+  on conflict (account_id) do update
+    set stored_count = 1,
+        recharge_anchor_at = v_now - interval '10 minutes',
+        updated_at = v_now;
+
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', v_account::text, true);
+  set local role authenticated;
+  v_res := public.get_fight_allowance_summary();
+  perform tests.assert((v_res->>'fightsRemaining')::integer = 1, 'mid-interval summary remaining=1');
+  v_next := v_res->>'nextRefillAt';
+  perform tests.assert(
+    v_next = to_char(
+      ((v_now - interval '10 minutes') + interval '30 minutes') at time zone 'utc',
+      'YYYY-MM-DD"T"HH24:MI:SS"Z"'
+    ),
+    format('mid-interval summary next keeps remainder (got %s)', v_next)
+  );
+
+  -- prepare_fight_context agrees with summary.
+  reset role;
+  perform set_config('request.jwt.claim.role', 'service_role', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+  v_ctx := public.prepare_fight_context(v_account, 'opp-sir-bot');
+  perform tests.assert((v_ctx->>'ok')::boolean, 'prepare agrees: eligible at remaining=1');
+  perform tests.assert(
+    (v_ctx->>'allowancesRemaining')::integer = (v_res->>'fightsRemaining')::integer,
+    'prepare remaining matches summary'
+  );
+
+  -- Exhaust then prepare/persist agree on allowance_exhausted.
+  insert into public.fight_quota_state (account_id, stored_count, recharge_anchor_at, updated_at)
+  values (v_account, 0, v_now - interval '5 minutes', v_now)
+  on conflict (account_id) do update
+    set stored_count = 0,
+        recharge_anchor_at = v_now - interval '5 minutes',
+        updated_at = v_now;
+
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', v_account::text, true);
+  set local role authenticated;
+  v_res := public.get_fight_allowance_summary();
+  perform tests.assert((v_res->>'fightsRemaining')::integer = 0, 'exhausted summary=0');
+  perform tests.assert(v_res->>'nextRefillAt' is not null, 'exhausted still has nextRefillAt');
+  reset role;
+
+  perform set_config('request.jwt.claim.role', 'service_role', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+  v_ctx := public.prepare_fight_context(v_account, 'opp-sir-bot');
+  perform tests.assert(not (v_ctx->>'ok')::boolean, 'prepare exhausted');
+  perform tests.assert(v_ctx->>'code' = 'allowance_exhausted', 'prepare exhausted code');
+
+  v_battle := gen_random_uuid();
+  v_res := public.persist_fight_result(
+    v_account, 'e3-recharge-exhaust', 'opp-sir-bot', v_battle, v_seed, 'combat-v1',
+    jsonb_build_object(
+      'replayVersion', 1, 'rulesVersion', 'combat-v1',
+      'battleId', v_battle, 'seed', v_seed,
+      'inputHash', v_input_hash, 'checksum', v_checksum,
+      'fighters', '[]'::jsonb, 'events', '[]'::jsonb,
+      'outcome', jsonb_build_object(
+        'winner', 'player-hero', 'loser', 'opp-sir-bot', 'reason', 'defeat'
+      )
+    ),
+    v_attacker, v_defender, v_day
+  );
+  perform tests.assert(not (v_res->>'ok')::boolean, 'persist exhausted');
+  perform tests.assert(v_res->>'code' = 'allowance_exhausted', 'persist exhausted code');
+
+  -- daily_utc_midnight fixture path still works, then restore live defaults.
+  update public.fight_quota_config
+     set refill_policy = 'daily_utc_midnight',
+         rolling_refill_seconds = 1800,
+         fight_limit = 3,
+         scope = 'player',
+         updated_at = now()
+   where id = true;
   insert into public.fight_allowances (account_id, utc_day, slot_index)
   select v_account, v_day, s
     from generate_series(1, 3) as s
@@ -3548,149 +3921,70 @@ begin
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   perform set_config('request.jwt.claim.sub', v_account::text, true);
   set local role authenticated;
-
   v_res := public.get_fight_allowance_summary();
-  perform tests.assert((v_res->>'ok')::boolean, 'E3 summary ok');
-  perform tests.assert((v_res->>'fightsRemaining')::integer = 3, 'remaining math full=3');
-  perform tests.assert((v_res->>'limit')::integer = 3, 'limit from config');
-  perform tests.assert(v_res->>'scope' = 'player', 'scope from config');
-  perform tests.assert(v_res->>'refillPolicy' = 'daily_utc_midnight', 'policy from config');
+  perform tests.assert(v_res->>'refillPolicy' = 'daily_utc_midnight', 'daily fixture policy');
+  perform tests.assert((v_res->>'fightsRemaining')::integer = 3, 'daily fixture remaining=3');
   perform tests.assert(
-    (v_res->>'allowancesRemaining')::integer = (v_res->>'fightsRemaining')::integer,
-    'allowancesRemaining aliases fightsRemaining'
-  );
-  perform tests.assert(v_res->>'utcDay' = v_day::text, 'utcDay is server UTC today');
-
-  -- nextRefillAt is formatted in UTC inside the RPC (= next UTC midnight).
-  v_next := v_res->>'nextRefillAt';
-  perform tests.assert(
-    v_next = to_char(
+    v_res->>'nextRefillAt' = to_char(
       ((v_day + 1)::timestamp at time zone 'utc') at time zone 'utc',
       'YYYY-MM-DD"T"HH24:MI:SS"Z"'
     ),
-    format('daily nextRefillAt is next UTC midnight (got %s)', v_next)
-  );
-
-  -- Exhausted state
-  reset role;
-  update public.fight_allowances
-     set used_at = now()
-   where account_id = v_account
-     and utc_day = v_day;
-
-  perform set_config('request.jwt.claim.role', 'authenticated', true);
-  perform set_config('request.jwt.claim.sub', v_account::text, true);
-  set local role authenticated;
-  v_res := public.get_fight_allowance_summary();
-  perform tests.assert((v_res->>'fightsRemaining')::integer = 0, 'exhausted remaining=0');
-  perform tests.assert((v_res->>'limit')::integer = 3, 'exhausted still reports config limit');
-  reset role;
-
-  -- Midnight UTC reset: yesterday exhausted does not affect today remaining.
-  insert into public.fight_allowances (account_id, utc_day, slot_index, used_at)
-  select v_account, v_day - 1, s, now() - interval '1 day'
-    from generate_series(1, 3) as s
-  on conflict (account_id, utc_day, slot_index) do update
-    set used_at = excluded.used_at;
-  update public.fight_allowances
-     set used_at = null
-   where account_id = v_account
-     and utc_day = v_day;
-
-  perform set_config('request.jwt.claim.role', 'authenticated', true);
-  perform set_config('request.jwt.claim.sub', v_account::text, true);
-  set local role authenticated;
-  v_res := public.get_fight_allowance_summary();
-  perform tests.assert(
-    (v_res->>'fightsRemaining')::integer = 3,
-    'UTC day rollover: today unused slots refill remaining'
+    'daily nextRefillAt is next UTC midnight'
   );
   reset role;
 
-  -- rolling_per_fight fixture: switch config, assert contract without breaking daily restore.
-  update public.fight_quota_config
-     set refill_policy = 'rolling_per_fight',
-         rolling_refill_seconds = 7200,
-         fight_limit = 3,
-         scope = 'player',
-         updated_at = now()
-   where id = true;
-
-  -- Consume one slot so earliest used_at drives next refill.
-  update public.fight_allowances
-     set used_at = timestamptz '2026-11-18T10:00:00Z'
-   where account_id = v_account
-     and utc_day = v_day
-     and slot_index = 1;
-  update public.fight_allowances
-     set used_at = null
-   where account_id = v_account
-     and utc_day = v_day
-     and slot_index in (2, 3);
-
-  perform set_config('request.jwt.claim.role', 'authenticated', true);
-  perform set_config('request.jwt.claim.sub', v_account::text, true);
-  set local role authenticated;
-  v_res := public.get_fight_allowance_summary();
-  perform tests.assert(v_res->>'refillPolicy' = 'rolling_per_fight', 'fixture rolling policy');
-  perform tests.assert((v_res->>'fightsRemaining')::integer = 2, 'rolling remaining after one consume');
-  v_rolling_next := timestamptz '2026-11-18T10:00:00Z' + interval '7200 seconds';
-  perform tests.assert(
-    v_res->>'nextRefillAt' = to_char(v_rolling_next at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
-    format('rolling nextRefillAt = earliest used_at + interval (got %s)', v_res->>'nextRefillAt')
-  );
-  reset role;
-
-  -- Config limit/scope readable from RPC (not a compiled client constant).
+  -- Config limit/scope still readable from RPC under daily.
   update public.fight_quota_config
      set fight_limit = 2,
          scope = 'bot',
          refill_policy = 'daily_utc_midnight',
          updated_at = now()
    where id = true;
-  update public.fight_allowances
-     set used_at = null
-   where account_id = v_account
-     and utc_day = v_day;
-
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   perform set_config('request.jwt.claim.sub', v_account::text, true);
   set local role authenticated;
   v_res := public.get_fight_allowance_summary();
   perform tests.assert((v_res->>'limit')::integer = 2, 'limit follows config change');
   perform tests.assert(v_res->>'scope' = 'bot', 'scope follows config change');
-  -- Cap remaining at config limit even if 3 unused slot rows exist.
   perform tests.assert(
     (v_res->>'fightsRemaining')::integer = 2,
     'remaining capped by config limit'
   );
   reset role;
 
-  -- Restore live defaults for later suites / seed consumers.
+  -- Restore live defaults: rolling_per_fight / 1800 / limit 3 / player.
   update public.fight_quota_config
      set fight_limit = 3,
          scope = 'player',
-         refill_policy = 'daily_utc_midnight',
-         rolling_refill_seconds = 7200,
+         refill_policy = 'rolling_per_fight',
+         rolling_refill_seconds = 1800,
          updated_at = now()
    where id = true;
   update public.fight_allowances
      set used_at = null
    where account_id = v_account
      and utc_day = v_day;
+  insert into public.fight_quota_state (account_id, stored_count, recharge_anchor_at, updated_at)
+  values (v_account, 3, null, now())
+  on conflict (account_id) do update
+    set stored_count = 3,
+        recharge_anchor_at = null,
+        updated_at = now();
 
-  -- C17: player-facing payload must not embed account uuid.
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   perform set_config('request.jwt.claim.sub', v_account::text, true);
   set local role authenticated;
   v_res := public.get_fight_allowance_summary();
+  perform tests.assert(v_res->>'refillPolicy' = 'rolling_per_fight', 'restored live rolling policy');
+  perform tests.assert((v_res->>'fightsRemaining')::integer = 3, 'restored full remaining');
+  perform tests.assert(v_res->>'nextRefillAt' is null, 'restored full nextRefillAt null');
   perform tests.assert(
     position(v_account::text in v_res::text) = 0,
     'C17: summary must not embed account id'
   );
   reset role;
 
-  raise notice 'TEST-OK E3 fight quota summary';
+  raise notice 'TEST-OK E3 fight quota recharge';
 end $$;
 
 -- ---------------------------------------------------------------------------
