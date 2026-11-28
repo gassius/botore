@@ -27,6 +27,9 @@ export type OwnedBotRpcRow = {
   readonly legs?: string | null;
   readonly atlasVersion: string | null;
   readonly isActive: boolean;
+  /** ENG-3 additive keys. */
+  readonly rulesVersion?: string | null;
+  readonly retuneAvailable?: boolean;
 };
 
 export type ListOwnedCharactersRpcOk = {

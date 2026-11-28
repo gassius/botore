@@ -1,0 +1,210 @@
+{
+  "ticket": "ART-1 (1amjtrf0qry)",
+  "version": "v1.2",
+  "supersedes": "v1.1",
+  "grid": "24x24 pt",
+  "safe_margin_pt": 2,
+  "outline_pt": 2,
+  "png_sizes_pt": [
+    20,
+    24,
+    40
+  ],
+  "png_scales": [
+    1,
+    2,
+    3
+  ],
+  "icons": [
+    {
+      "id": "str",
+      "name": "Strength",
+      "family": "Core",
+      "accent": "steel #BCB6A5",
+      "metaphor": "Three chunky robot finger bars, a thumb block and a short riveted cuff, tilted into a punch",
+      "svg": "svg/attr-str.svg",
+      "png": [
+        "png/attr-str-20@1x.png",
+        "png/attr-str-20@2x.png",
+        "png/attr-str-20@3x.png",
+        "png/attr-str-24@1x.png",
+        "png/attr-str-24@2x.png",
+        "png/attr-str-24@3x.png",
+        "png/attr-str-40@1x.png",
+        "png/attr-str-40@2x.png",
+        "png/attr-str-40@3x.png"
+      ]
+    },
+    {
+      "id": "spd",
+      "name": "Speed",
+      "family": "Core",
+      "accent": "steel #BCB6A5",
+      "metaphor": "Gear on the right with two thick speed streaks clearly detached on the left",
+      "svg": "svg/attr-spd.svg",
+      "png": [
+        "png/attr-spd-20@1x.png",
+        "png/attr-spd-20@2x.png",
+        "png/attr-spd-20@3x.png",
+        "png/attr-spd-24@1x.png",
+        "png/attr-spd-24@2x.png",
+        "png/attr-spd-24@3x.png",
+        "png/attr-spd-40@1x.png",
+        "png/attr-spd-40@2x.png",
+        "png/attr-spd-40@3x.png"
+      ]
+    },
+    {
+      "id": "agi",
+      "name": "Agility",
+      "family": "Core",
+      "accent": "steel #BCB6A5",
+      "metaphor": "Coil spring between two plates",
+      "svg": "svg/attr-agi.svg",
+      "png": [
+        "png/attr-agi-20@1x.png",
+        "png/attr-agi-20@2x.png",
+        "png/attr-agi-20@3x.png",
+        "png/attr-agi-24@1x.png",
+        "png/attr-agi-24@2x.png",
+        "png/attr-agi-24@3x.png",
+        "png/attr-agi-40@1x.png",
+        "png/attr-agi-40@2x.png",
+        "png/attr-agi-40@3x.png"
+      ]
+    },
+    {
+      "id": "sta",
+      "name": "Stamina",
+      "family": "Core",
+      "accent": "steel #BCB6A5",
+      "metaphor": "Battery lying on a diagonal, three charge cells",
+      "svg": "svg/attr-sta.svg",
+      "png": [
+        "png/attr-sta-20@1x.png",
+        "png/attr-sta-20@2x.png",
+        "png/attr-sta-20@3x.png",
+        "png/attr-sta-24@1x.png",
+        "png/attr-sta-24@2x.png",
+        "png/attr-sta-24@3x.png",
+        "png/attr-sta-40@1x.png",
+        "png/attr-sta-40@2x.png",
+        "png/attr-sta-40@3x.png"
+      ]
+    },
+    {
+      "id": "qa",
+      "name": "Quick Attack",
+      "family": "Offence",
+      "accent": "mustard #F4B820",
+      "metaphor": "Lightning bolt strike",
+      "svg": "svg/attr-qa.svg",
+      "png": [
+        "png/attr-qa-20@1x.png",
+        "png/attr-qa-20@2x.png",
+        "png/attr-qa-20@3x.png",
+        "png/attr-qa-24@1x.png",
+        "png/attr-qa-24@2x.png",
+        "png/attr-qa-24@3x.png",
+        "png/attr-qa-40@1x.png",
+        "png/attr-qa-40@2x.png",
+        "png/attr-qa-40@3x.png"
+      ]
+    },
+    {
+      "id": "ha",
+      "name": "Hard Attack",
+      "family": "Offence",
+      "accent": "mustard #F4B820",
+      "metaphor": "Heavy sledge hammer with bolt-head faces",
+      "svg": "svg/attr-ha.svg",
+      "png": [
+        "png/attr-ha-20@1x.png",
+        "png/attr-ha-20@2x.png",
+        "png/attr-ha-20@3x.png",
+        "png/attr-ha-24@1x.png",
+        "png/attr-ha-24@2x.png",
+        "png/attr-ha-24@3x.png",
+        "png/attr-ha-40@1x.png",
+        "png/attr-ha-40@2x.png",
+        "png/attr-ha-40@3x.png"
+      ]
+    },
+    {
+      "id": "ap",
+      "name": "Precision",
+      "family": "Offence",
+      "accent": "mustard #F4B820",
+      "metaphor": "Crosshair bolt-target: disc, ring, hex bolt at the centre",
+      "svg": "svg/attr-ap.svg",
+      "png": [
+        "png/attr-ap-20@1x.png",
+        "png/attr-ap-20@2x.png",
+        "png/attr-ap-20@3x.png",
+        "png/attr-ap-24@1x.png",
+        "png/attr-ap-24@2x.png",
+        "png/attr-ap-24@3x.png",
+        "png/attr-ap-40@1x.png",
+        "png/attr-ap-40@2x.png",
+        "png/attr-ap-40@3x.png"
+      ]
+    },
+    {
+      "id": "bd",
+      "name": "Block",
+      "family": "Defence",
+      "accent": "petrol #27877B",
+      "metaphor": "Riveted heater shield with a hex boss",
+      "svg": "svg/attr-bd.svg",
+      "png": [
+        "png/attr-bd-20@1x.png",
+        "png/attr-bd-20@2x.png",
+        "png/attr-bd-20@3x.png",
+        "png/attr-bd-24@1x.png",
+        "png/attr-bd-24@2x.png",
+        "png/attr-bd-24@3x.png",
+        "png/attr-bd-40@1x.png",
+        "png/attr-bd-40@2x.png",
+        "png/attr-bd-40@3x.png"
+      ]
+    },
+    {
+      "id": "dd",
+      "name": "Dodge",
+      "family": "Defence",
+      "accent": "petrol #27877B",
+      "metaphor": "Hex bolt-head token sidestepping, with two lighter-petrol ghost copies behind it (no arrow); gap widened in v1.2 so the afterimage reads at 20 pt",
+      "svg": "svg/attr-dd.svg",
+      "png": [
+        "png/attr-dd-20@1x.png",
+        "png/attr-dd-20@2x.png",
+        "png/attr-dd-20@3x.png",
+        "png/attr-dd-24@1x.png",
+        "png/attr-dd-24@2x.png",
+        "png/attr-dd-24@3x.png",
+        "png/attr-dd-40@1x.png",
+        "png/attr-dd-40@2x.png",
+        "png/attr-dd-40@3x.png"
+      ]
+    },
+    {
+      "id": "rd",
+      "name": "Reflex",
+      "family": "Defence",
+      "accent": "petrol #27877B",
+      "metaphor": "Eye with a hex-bolt pupil and three reaction rays",
+      "svg": "svg/attr-rd.svg",
+      "png": [
+        "png/attr-rd-20@1x.png",
+        "png/attr-rd-20@2x.png",
+        "png/attr-rd-20@3x.png",
+        "png/attr-rd-24@1x.png",
+        "png/attr-rd-24@2x.png",
+        "png/attr-rd-24@3x.png",
+        "png/attr-rd-40@1x.png",
+        "png/attr-rd-40@2x.png",
+        "png/attr-rd-40@3x.png"
+      ]
+    }
+  ]
+}

@@ -9,11 +9,18 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import type { CoreKey, SecKey } from '@botore/domain';
+import { NoStatChangeLabel, StatChip } from '../attributes/StatChip';
 import { garageTag } from './tokens';
 import { paintSwatchSource, weaponGlyphSource, type WeaponGlyphId } from './assets';
 import { SelectionCheck } from './SelectionCheck';
 import { SnapCarousel } from './snap/SnapCarousel';
 import { CUSTOMISE_CAROUSEL } from './snap/snapMetrics';
+
+export type PartPickerStatChip = {
+  readonly id: CoreKey | SecKey;
+  readonly delta: number;
+};
 
 export type PartPickerCard = {
   readonly id: string;
@@ -33,6 +40,10 @@ export type PartPickerCard = {
    * omit this and keep the selection check. Capture-only / future shop.
    */
   readonly priceNode?: React.ReactNode;
+  /** UX-2: up to 3 ranked chips; remaining as +n more. */
+  readonly statChips?: readonly PartPickerStatChip[];
+  readonly statChipsMore?: number;
+  readonly noStatChange?: boolean;
 };
 
 export type PartPickerStripProps = {
@@ -169,6 +180,26 @@ export function PartPickerStrip({
             >
               {card.label}
             </Text>
+            {card.noStatChange ? (
+              <NoStatChangeLabel testID={`part-card-no-stat-${card.id}`} />
+            ) : card.statChips && card.statChips.length > 0 ? (
+              <View style={styles.chipStack} testID={`part-card-chips-${card.id}`}>
+                {card.statChips.slice(0, 3).map((chip) => (
+                  <StatChip
+                    key={chip.id}
+                    id={chip.id}
+                    delta={chip.delta}
+                    variant="card"
+                    testID={`part-card-chip-${card.id}-${chip.id}`}
+                  />
+                ))}
+                {typeof card.statChipsMore === 'number' && card.statChipsMore > 0 ? (
+                  <Text style={styles.moreChips} allowFontScaling={false}>
+                    +{card.statChipsMore} more
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
             {/* Owned tiles keep the check and drop the price (spec). */}
             {!priced ? <SelectionCheck selected={selected} style={styles.check} /> : null}
           </Pressable>
@@ -203,6 +234,17 @@ const styles = StyleSheet.create({
     shadowOpacity: 1,
     shadowRadius: 0,
     elevation: 3,
+  },
+  chipStack: {
+    width: '100%',
+    gap: 2,
+    marginTop: 2,
+    alignItems: 'stretch',
+  },
+  moreChips: {
+    fontWeight: '700',
+    fontSize: 8,
+    color: garageTag.steel,
   },
   cardSelected: {
     backgroundColor: garageTag.mustard,

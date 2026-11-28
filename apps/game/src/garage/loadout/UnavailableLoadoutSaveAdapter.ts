@@ -2,7 +2,7 @@ import {
   PLAYABLE_MISCONFIGURED_CODE,
   PLAYABLE_MISCONFIGURED_DETAIL,
 } from '../../runtime/devScaffoldPolicy';
-import type { LoadoutSavePort } from './LoadoutSavePort';
+import type { FighterAttributesResult, LoadoutSavePort } from './LoadoutSavePort';
 import type {
   CreateOwnedBotInput,
   CreateOwnedBotResult,
@@ -11,6 +11,8 @@ import type {
   OwnedCharacterResult,
   RenameCharacterInput,
   RenameCharacterResult,
+  RetuneOwnedBotInput,
+  RetuneOwnedBotResult,
   SaveLoadoutInput,
   SaveLoadoutResult,
   SelectActiveBotResult,
@@ -84,6 +86,25 @@ export class UnavailableLoadoutSaveAdapter implements LoadoutSavePort {
     characterId: string;
     accessToken: string;
   }): Promise<SelectActiveBotResult> {
+    return {
+      ok: false,
+      code: PLAYABLE_MISCONFIGURED_CODE,
+      message: PLAYABLE_MISCONFIGURED_DETAIL,
+    };
+  }
+
+  async retuneOwnedBot(_input: RetuneOwnedBotInput): Promise<RetuneOwnedBotResult> {
+    return {
+      ok: false,
+      code: PLAYABLE_MISCONFIGURED_CODE,
+      message: PLAYABLE_MISCONFIGURED_DETAIL,
+    };
+  }
+
+  async getFighterAttributes(_input: {
+    characterId: string;
+    accessToken: string;
+  }): Promise<FighterAttributesResult> {
     return {
       ok: false,
       code: PLAYABLE_MISCONFIGURED_CODE,

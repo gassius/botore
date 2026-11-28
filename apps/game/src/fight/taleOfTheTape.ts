@@ -89,10 +89,12 @@ export function buildTapeRows(input: {
     you: input.weaponLabel(input.playerWeapon),
     them: input.opponentWeaponLabel ?? input.weaponLabel(input.opponentWeapon),
   });
-  rows.push({
-    label: 'Paint',
-    you: input.paintLabel(input.playerPaint),
-    them: input.opponentPaintLabel ?? input.paintLabel(input.opponentPaint),
-  });
+  // UX-1: meta rows are Record / Win streak / Level / Weapon only (Paint dropped
+  // so six secondaries + CORE fit without scroll). Callers may still pass paint
+  // for older stills; it is intentionally unused.
+  void input.paintLabel;
+  void input.playerPaint;
+  void input.opponentPaint;
+  void input.opponentPaintLabel;
   return rows;
 }

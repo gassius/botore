@@ -21,6 +21,14 @@ import {
   BOT_NAME_INPUT_IME_PROPS,
   clampBotNameDraft,
 } from '../customise/botNameInput';
+import type { CoreAttributes, SecondaryAttributes } from '@botore/domain';
+import {
+  BuildSteppers,
+  DEFAULT_FREE_POINTS,
+  isValidFreePoints,
+  pointsLeft,
+  previewFighterV2,
+} from '../../attributes';
 import { PROOF_PAINTS, PROOF_WEAPONS } from '../loadout/proofCatalogue';
 
 /**
@@ -72,6 +80,10 @@ export function CreateBotScreen(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nameReady, setNameReady] = useState(false);
+  /** UX-3: step 1 identity → step 2 Build. */
+  const [step, setStep] = useState<'identity' | 'build'>('identity');
+  const [freePoints, setFreePoints] = useState<CoreAttributes>({ ...DEFAULT_FREE_POINTS });
+  const [prevSec, setPrevSec] = useState<SecondaryAttributes | null>(null);
 
   const createInFlight = useRef(false);
   const createdLatch = useRef(false);
@@ -86,8 +98,10 @@ export function CreateBotScreen(props: {
     isDesignCaptureEnabled() && peekCaptureIntent().homeScenario === 'at-cap';
   const showAtCap = (atCap || forceAtCapCapture) && !busy && !createdLatch.current;
   const trimmed = name.trim();
-  const canCreate =
+  const canNext =
     !atCap && !busy && trimmed.length > 0 && trimmed.length <= BOT_DISPLAY_NAME_MAX_LEN;
+  const canCreate =
+    canNext && step === 'build' && isValidFreePoints(freePoints) && pointsLeft(freePoints) === 0;
 
   const paints = useMemo(() => solidPaintCards(paintId), [paintId]);
   const weapons = useMemo(() => weaponCards(weaponId), [weaponId]);
@@ -130,6 +144,20 @@ export function CreateBotScreen(props: {
     void rollName();
   }, [rollName]);
 
+  const onChangeFree = useCallback(
+    (next: CoreAttributes) => {
+      setFreePoints((prev) => {
+        const before = previewFighterV2({
+          free: prev,
+          equipment: { weapon: weaponId, arms: 'arms-stock' },
+        });
+        setPrevSec(before.sec);
+        return next;
+      });
+    },
+    [weaponId],
+  );
+
   const onCreate = useCallback(async () => {
     if (createInFlight.current || !canCreate) {
       uiAudio.playCue('uiError');
@@ -144,6 +172,7 @@ export function CreateBotScreen(props: {
         displayName: trimmed,
         paint: paintId,
         weapon: weaponId,
+        freePoints,
       });
       if (!result.ok) {
         uiAudio.playCue('uiError');
@@ -159,7 +188,7 @@ export function CreateBotScreen(props: {
       createInFlight.current = false;
       if (mountedRef.current) setBusy(false);
     }
-  }, [canCreate, createOwnedBot, paintId, props, trimmed, uiAudio, weaponId]);
+  }, [canCreate, createOwnedBot, freePoints, paintId, props, trimmed, uiAudio, weaponId]);
 
   if (showAtCap) {
     return (
@@ -195,6 +224,76 @@ export function CreateBotScreen(props: {
     );
   }
 
+  const onBack = () => {
+    uiAudio.playCue('uiBack');
+    if (step === 'build') {
+      setStep('identity');
+      return;
+    }
+    props.onBack();
+  };
+
+  if (step === 'build') {
+    const left = pointsLeft(freePoints);
+    return (
+      <ScreenChrome
+        testID="slot-create-bot"
+        scroll
+        footer={
+          <View style={styles.footer}>
+            <PrimaryButton
+              label={busy ? 'Creating…' : left > 0 ? 'Spend all 6 points' : 'Create bot'}
+              onPress={() => {
+                void onCreate();
+              }}
+              disabled={!canCreate}
+              busy={busy}
+              onDisabledPress={() => uiAudio.playCue('uiError')}
+              testID="create-bot-submit"
+            />
+            <Text style={styles.helper} allowFontScaling testID="create-bot-helper">
+              Bot {nextSlot} of {cap} · frame parts can be swapped later in Customise
+            </Text>
+          </View>
+        }
+      >
+        <View style={styles.form}>
+          <ScreenHeader
+            title="Create Bot"
+            onBack={onBack}
+            right={<CoinBalance testID="create-bot-coin-balance" />}
+            testID="create-bot-header"
+          />
+          <View style={[styles.preview, styles.previewSmall]} testID="create-bot-preview">
+            <BotAssemblerSlot
+              loadout={{ chassisId: 'chassis-basic', paintId, weaponId }}
+              facing="right"
+              paintId={paintId}
+              weaponId={weaponId}
+              motionPose="idle"
+              size={84}
+              label="New bot preview"
+              testID="create-bot-assembler"
+            />
+          </View>
+          <BuildSteppers
+            free={freePoints}
+            onChangeFree={onChangeFree}
+            weaponId={weaponId}
+            previousSec={prevSec}
+            mode="create"
+            testID="create-bot-build"
+          />
+          {error ? (
+            <Text style={styles.error} allowFontScaling testID="create-bot-error">
+              {error}
+            </Text>
+          ) : null}
+        </View>
+      </ScreenChrome>
+    );
+  }
+
   return (
     <ScreenChrome
       testID="slot-create-bot"
@@ -202,17 +301,21 @@ export function CreateBotScreen(props: {
       footer={
         <View style={styles.footer}>
           <PrimaryButton
-            label={busy ? 'Creating…' : 'Create'}
+            label="Next"
             onPress={() => {
-              void onCreate();
+              if (!canNext) {
+                uiAudio.playCue('uiError');
+                return;
+              }
+              uiAudio.playCue('uiConfirm');
+              setStep('build');
             }}
-            disabled={!canCreate}
-            busy={busy}
+            disabled={!canNext}
             onDisabledPress={() => uiAudio.playCue('uiError')}
-            testID="create-bot-submit"
+            testID="create-bot-next"
           />
           <Text style={styles.helper} allowFontScaling testID="create-bot-helper">
-            Bot {nextSlot} of {cap} · you can change everything later in Customise
+            Bot {nextSlot} of {cap}
           </Text>
         </View>
       }
@@ -222,10 +325,7 @@ export function CreateBotScreen(props: {
       <View style={styles.form}>
         <ScreenHeader
           title="Create Bot"
-          onBack={() => {
-            uiAudio.playCue('uiBack');
-            props.onBack();
-          }}
+          onBack={onBack}
           right={<CoinBalance testID="create-bot-coin-balance" />}
           testID="create-bot-header"
         />
@@ -358,6 +458,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: garageTag.paper,
     overflow: 'hidden',
+  },
+  previewSmall: {
+    height: 84,
   },
   nameBlock: {
     gap: 6,

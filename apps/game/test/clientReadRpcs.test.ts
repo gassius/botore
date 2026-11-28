@@ -53,6 +53,9 @@ describe('ticket B client-read RPC adapters', () => {
       characterId: 'player-hero',
       displayName: 'Hero',
       botoreName: null,
+      rulesVersion: null,
+      retuneAvailable: false,
+      freePoints: null,
     });
     expect(fetches).toEqual([`http://127.0.0.1:54321/rest/v1/rpc/${OWNED_CHARACTER_RPC}`]);
     expect(fetches.some((u) => u.includes('/rest/v1/characters'))).toBe(false);

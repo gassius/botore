@@ -4,12 +4,35 @@
  * A4 shapes: 3 heads, 3 bodies, 2 arms, 2 legs).
  */
 import type { ImageSourcePropType } from 'react-native';
+import type { CoreKey, SecKey } from '@botore/domain';
 import { resolvePaintVisual } from '../../assembler/paints';
 import { shapeAlias, type ShapeSlot } from '../../assembler/shapes';
+import { rankStatDeltas } from '../../attributes/formatStatDelta';
+import { CORE_ORDER, SEC_ORDER } from '../../attributes/statLabels';
+import { equipmentSecProfile, frameCoreProfile } from '../../attributes/derivePreview';
 import type { WeaponGlyphId } from '../../garage-tag';
 import { garageTag } from '../../garage-tag/tokens';
 import { PROOF_PAINTS, PROOF_SHAPES, PROOF_WEAPONS } from '../loadout/proofCatalogue';
 import { shapeThumbnailSource } from './shapeThumbnails';
+
+function chipsFromPartial(
+  partial: Partial<Record<CoreKey | SecKey, number>>,
+  order: readonly (CoreKey | SecKey)[],
+): {
+  readonly statChips: readonly { id: CoreKey | SecKey; delta: number }[];
+  readonly statChipsMore: number;
+  readonly noStatChange: boolean;
+} {
+  const ranked = rankStatDeltas(partial, order);
+  if (ranked.length === 0) {
+    return { statChips: [], statChipsMore: 0, noStatChange: true };
+  }
+  return {
+    statChips: ranked.slice(0, 3),
+    statChipsMore: Math.max(0, ranked.length - 3),
+    noStatChange: false,
+  };
+}
 
 export type CustomiseSlotId = 'paint' | 'head' | 'body' | 'arms' | 'legs' | 'weapon';
 
@@ -38,6 +61,9 @@ export type PartPickerCardModel = {
   readonly paintAlias?: string;
   /** Signature tile art — only for A4 shape cards. */
   readonly shapeThumbnail?: ImageSourcePropType;
+  readonly statChips?: readonly { id: CoreKey | SecKey; delta: number }[];
+  readonly statChipsMore?: number;
+  readonly noStatChange?: boolean;
 };
 
 export function isShapeSlot(slot: CustomiseSlotId): slot is ShapeSlot {
@@ -75,14 +101,18 @@ export function buildPaintPickerCards(selectedPaintAlias: string): PartPickerCar
 }
 
 export function buildWeaponPickerCards(selectedWeaponAlias: string): PartPickerCardModel[] {
-  return PROOF_WEAPONS.map((weapon) => ({
-    id: weapon.partId,
-    label: weapon.label,
-    kind: 'weapon' as const,
-    selected: selectedWeaponAlias === weapon.uiAlias,
-    locked: false,
-    weaponGlyph: weapon.uiAlias,
-  }));
+  return PROOF_WEAPONS.map((weapon) => {
+    const chips = chipsFromPartial(equipmentSecProfile(weapon.partId), SEC_ORDER);
+    return {
+      id: weapon.partId,
+      label: weapon.label,
+      kind: 'weapon' as const,
+      selected: selectedWeaponAlias === weapon.uiAlias,
+      locked: false,
+      weaponGlyph: weapon.uiAlias,
+      ...chips,
+    };
+  });
 }
 
 export function buildShapePickerCards(
@@ -91,14 +121,21 @@ export function buildShapePickerCards(
 ): PartPickerCardModel[] {
   const selected = shapeAlias(slot, selectedPartId);
   const options: readonly { alias: string; partId: string; label: string }[] = PROOF_SHAPES[slot];
-  return options.map((shape) => ({
-    id: shape.partId,
-    label: shape.label,
-    kind: 'shape' as const,
-    selected: selected === shape.alias,
-    locked: false,
-    shapeThumbnail: shapeThumbnailSource(slot, shapeAlias(slot, shape.alias)),
-  }));
+  return options.map((shape) => {
+    const chips =
+      slot === 'arms'
+        ? chipsFromPartial(equipmentSecProfile(shape.partId), SEC_ORDER)
+        : chipsFromPartial(frameCoreProfile(shape.partId), CORE_ORDER);
+    return {
+      id: shape.partId,
+      label: shape.label,
+      kind: 'shape' as const,
+      selected: selected === shape.alias,
+      locked: false,
+      shapeThumbnail: shapeThumbnailSource(slot, shapeAlias(slot, shape.alias)),
+      ...chips,
+    };
+  });
 }
 
 export function pickerMetaLabel(_slot: CustomiseSlotId, ownedCount: number): string {
@@ -107,17 +144,20 @@ export function pickerMetaLabel(_slot: CustomiseSlotId, ownedCount: number): str
   return `${ownedCount} owned · swipe for more →`;
 }
 
-/** Stage height target from D3 mockup (pt) — prefer as max; flex down for insets. */
-export const CUSTOMISE_STAGE_HEIGHT = 410;
+/** Stage height target — UX-2 shortens to 188 so stats panel + taller cards fit. */
+export const CUSTOMISE_STAGE_HEIGHT = 188;
 
-/** Floor so the robot stage stays visibly larger than pre-D3 on short phones. */
-export const CUSTOMISE_STAGE_MIN_HEIGHT = 300;
+/** Floor so the robot stage stays visible on short phones. */
+export const CUSTOMISE_STAGE_MIN_HEIGHT = 160;
+
+/** UX-2 stats / core preview panel height. */
+export const CUSTOMISE_STATS_PANEL_HEIGHT = 86;
 
 /** Horizontal picker card size — E6 / D7 snap carousel (pt). */
 export const PART_PICKER_CARD = { width: 105, height: 128 } as const;
 
-/** Bot display width inside the ~410pt stage (scales with flex stage). */
-export const CUSTOMISE_BOT_SIZE = 360;
+/** Bot display width inside the shortened UX-2 stage. */
+export const CUSTOMISE_BOT_SIZE = 160;
 
 /** Brief "Equipped" confirmation after a successful save (ms). */
 export const EQUIPPED_CONFIRM_MS = 1200;

@@ -41,7 +41,21 @@ import { useFightSession } from '../FightSessionContext';
 import { FightsRemainingPanel } from '../quota/FightsRemainingPanel';
 import type { FightQuotaSummary } from '../quota/fightQuotaTypes';
 import { useDesignCaptureFightQuota } from '../quota/useDesignCaptureFightQuota';
+import {
+  CoreStrip,
+  SecondaryComparePanel,
+  previewFighterV2,
+  DEFAULT_FREE_POINTS,
+} from '../../attributes';
+import type { CoreAttributes, SecondaryAttributes } from '@botore/domain';
 import { buildTapeRows, designCaptureTapeStats, formatTapeRecord } from '../taleOfTheTape';
+
+type FighterAttrSnap = {
+  readonly core: CoreAttributes;
+  readonly sec: SecondaryAttributes;
+  readonly hp: number;
+  readonly energy: number;
+};
 
 function capturePoseMode(): DesignCapturePoseCompare | null {
   if (!isDesignCaptureEnabled()) return null;
@@ -99,7 +113,9 @@ export function ConfirmFightScreen(props: {
   onBack: () => void;
   onFightStarted: () => void;
 }): React.ReactElement {
-  const { loadout, session, canProgress, signOut } = useGarageSession();
+  const { loadout, session, canProgress, signOut, getFighterAttributes } = useGarageSession();
+  const [youAttrs, setYouAttrs] = useState<FighterAttrSnap | null>(null);
+  const [themAttrs, setThemAttrs] = useState<FighterAttrSnap | null>(null);
   const { muted, musicEnabled, effectsEnabled } = useFirstRun();
   const uiAudio = useTrialUiAudio({ muted, musicEnabled, effectsEnabled });
   const forced = useForcedSessionFailure();
@@ -210,6 +226,62 @@ export function ConfirmFightScreen(props: {
       opponentPaintLabel: opponentPresentation.paintLabel,
     });
   }, [confirmed, selected, opponentPresentation]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadAttributes() {
+      if (!confirmed || !selected) {
+        setYouAttrs(null);
+        setThemAttrs(null);
+        return;
+      }
+      // Design-capture: deterministic Balanced+sword vs Evader+spear (UX-1 §5).
+      if (isDesignCaptureEnabled()) {
+        const you = previewFighterV2({
+          characterId: 'capture-you',
+          free: { ...DEFAULT_FREE_POINTS },
+          equipment: {
+            weapon: confirmed.weapon,
+            arms: confirmed.arms ?? 'arms-stock',
+          },
+        });
+        const them = previewFighterV2({
+          characterId: 'capture-them',
+          free: { str: 0, spd: 1, agi: 5, sta: 0 },
+          equipment: {
+            weapon: selected.loadout.weapon,
+            arms: selected.loadout.arms ?? 'arms-stock',
+          },
+        });
+        if (!cancelled) {
+          setYouAttrs({ core: you.core, sec: you.sec, hp: you.hp, energy: you.energy });
+          setThemAttrs({ core: them.core, sec: them.sec, hp: them.hp, energy: them.energy });
+        }
+        return;
+      }
+      const [youRes, themRes] = await Promise.all([
+        loadout.characterId
+          ? getFighterAttributes(loadout.characterId)
+          : Promise.resolve({ ok: false as const, code: 'missing', message: 'no character' }),
+        getFighterAttributes(selected.characterId),
+      ]);
+      if (cancelled) return;
+      setYouAttrs(
+        youRes.ok
+          ? { core: youRes.core, sec: youRes.sec, hp: youRes.hp, energy: youRes.energy }
+          : null,
+      );
+      setThemAttrs(
+        themRes.ok
+          ? { core: themRes.core, sec: themRes.sec, hp: themRes.hp, energy: themRes.energy }
+          : null,
+      );
+    }
+    void loadAttributes();
+    return () => {
+      cancelled = true;
+    };
+  }, [confirmed, selected, getFighterAttributes, loadout.characterId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -499,6 +571,20 @@ export function ConfirmFightScreen(props: {
                   </View>
                 ))}
               </View>
+
+              {youAttrs && themAttrs ? (
+                <View style={styles.attrBlock} testID="confirm-attr-block">
+                  <SecondaryComparePanel you={youAttrs.sec} them={themAttrs.sec} />
+                  <CoreStrip
+                    you={youAttrs.core}
+                    them={themAttrs.core}
+                    youHp={youAttrs.hp}
+                    themHp={themAttrs.hp}
+                    youEnergy={youAttrs.energy}
+                    themEnergy={themAttrs.energy}
+                  />
+                </View>
+              ) : null}
             </View>
           )}
 
@@ -789,20 +875,22 @@ const styles = StyleSheet.create({
   tapeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 26,
+    minHeight: 20,
+    height: 20,
   },
   tapeYou: {
     flex: 1,
     textAlign: 'left',
-    fontWeight: '800',
+    fontWeight: '700',
     fontSize: 14,
+    fontVariant: ['tabular-nums'],
     color: garageTag.graphite,
   },
   tapeLabel: {
     width: 88,
     textAlign: 'center',
-    fontWeight: '800',
-    fontSize: 11,
+    fontWeight: '700',
+    fontSize: 9,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: garageTag.steel,
@@ -810,9 +898,15 @@ const styles = StyleSheet.create({
   tapeThem: {
     flex: 1,
     textAlign: 'right',
-    fontWeight: '800',
+    fontWeight: '700',
     fontSize: 14,
+    fontVariant: ['tabular-nums'],
     color: garageTag.graphite,
+  },
+  attrBlock: {
+    width: '100%',
+    gap: 6,
+    marginTop: 4,
   },
   footer: {
     paddingHorizontal: 12,

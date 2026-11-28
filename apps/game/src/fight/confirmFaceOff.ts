@@ -19,7 +19,7 @@ const KIT_GROUND_Y = 495;
 /** Idle head sprite top in rig px (assembleBot idle; weapons may extend higher). */
 const KIT_IDLE_HEAD_TOP = 38;
 /** Target visible head→sole height (pt) before still-calibration bump. */
-const BODY_HEIGHT = 260;
+const BODY_HEIGHT = 140;
 /**
  * Design-sheet calibration vs 397f932 Android stills (opaque bounds shorter
  * than sprite-box). 1.12× → stock ≈260, heaviest ≥240.
@@ -30,12 +30,16 @@ const BODY_PX = KIT_GROUND_Y - KIT_IDLE_HEAD_TOP;
 const KIT_SIZE = Math.round(((KIT_CANVAS * BODY_HEIGHT) / BODY_PX) * VISIBLE_SCALE_BUMP);
 
 export const CONFIRM_FACE_OFF = {
-  /** Full-width band under the status bar (pt). */
-  bandHeight: 410,
+  /**
+   * Full-width band under the status bar (pt).
+   * UX-1: 232 art + 4 ink rule = 236 so six secondaries + CORE + fights + start
+   * fit without scrolling (was D11 410).
+   */
+  bandHeight: 232,
   /** Visible head-to-feet target (pt). */
   bodyHeight: BODY_HEIGHT,
   /** Minimum accepted visible body height for design review. */
-  bodySizeMin: 240,
+  bodySizeMin: 120,
   /** BotAssembler `size` (kit canvas width in pt). Derived so visible body ≈ bodyHeight. */
   bodySize: KIT_SIZE,
   /** Kit rig canvas width (px) — same as BotAssembler size units. */
@@ -51,11 +55,11 @@ export const CONFIRM_FACE_OFF = {
   rightCenterX: 292,
   /**
    * Shared ground line y within the band (feet + contact shadows).
-   * Lowered to ~385 so the 1.12× bots fill the band without empty floor.
+   * Scaled for the 236 pt UX-1 band (was ~385 in the 410 pt D11 band).
    */
-  groundY: 385,
+  groundY: 210,
   /** VS badge vertical centre within the band. */
-  vsCenterY: 176,
+  vsCenterY: 100,
   /** Name plate width — fits a 16-character bot name without clipping. */
   plateWidth: 178,
   plateHeight: 52,

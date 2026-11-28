@@ -98,7 +98,30 @@ export type GarageSessionContextValue = {
     displayName: string;
     paint: string;
     weapon: string;
+    freePoints?: { str: number; spd: number; agi: number; sta: number };
   }) => Promise<{ ok: true; characterId: string } | { ok: false; message: string }>;
+  retuneOwnedBot: (input: {
+    characterId: string;
+    freePoints?: { str: number; spd: number; agi: number; sta: number } | null;
+  }) => Promise<{ ok: true } | { ok: false; message: string }>;
+  getFighterAttributes: (characterId: string) => Promise<
+    | {
+        ok: true;
+        characterId: string;
+        core: { str: number; spd: number; agi: number; sta: number };
+        sec: {
+          qa: number;
+          ha: number;
+          ap: number;
+          bd: number;
+          dd: number;
+          rd: number;
+        };
+        hp: number;
+        energy: number;
+      }
+    | { ok: false; code: string; message: string }
+  >;
 };
 
 const GarageSessionContext = createContext<GarageSessionContextValue | null>(null);
@@ -213,6 +236,8 @@ export function GarageSessionProvider(props: {
             botoreName: owned.character.botoreName
               ? playerFacingDisplayName(owned.character.botoreName)
               : null,
+            rulesVersion: owned.character.rulesVersion ?? null,
+            retuneAvailable: owned.character.retuneAvailable === true,
             confirmedLoadout: fetched.snapshot.loadout,
             confirmedVersionId: fetched.snapshot.loadoutVersionId,
             atlasVersion: fetched.snapshot.atlasVersion,
@@ -658,6 +683,45 @@ export function GarageSessionProvider(props: {
         setBooting(true);
         await hydrate();
         return { ok: true as const, characterId: created.characterId };
+      },
+      retuneOwnedBot: async (input) => {
+        const current = await auth.getSession();
+        if (!current) {
+          return { ok: false as const, message: 'Session expired. Sign in again.' };
+        }
+        const result = await loadouts.retuneOwnedBot({
+          characterId: input.characterId,
+          accessToken: current.accessToken,
+          ...(input.freePoints !== undefined ? { freePoints: input.freePoints } : {}),
+        });
+        if (!result.ok) {
+          return { ok: false as const, message: result.message };
+        }
+        setLoadout((s) => ({
+          ...s,
+          retuneAvailable: false,
+          rulesVersion: 'combat-v2',
+        }));
+        setOwnedBots((prev) =>
+          prev.map((b) =>
+            b.characterId === input.characterId ? { ...b, retuneAvailable: false } : b,
+          ),
+        );
+        return { ok: true as const };
+      },
+      getFighterAttributes: async (characterId) => {
+        const current = await auth.getSession();
+        if (!current) {
+          return {
+            ok: false as const,
+            code: 'unauthenticated',
+            message: 'Session expired. Sign in again.',
+          };
+        }
+        return loadouts.getFighterAttributes({
+          characterId,
+          accessToken: current.accessToken,
+        });
       },
     }),
     [

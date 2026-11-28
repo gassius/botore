@@ -160,6 +160,9 @@ importers:
       '@botore/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@botore/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@botore/replay':
         specifier: workspace:*
         version: link:../../packages/replay

@@ -23,6 +23,7 @@ import {
   FightViewHud,
   FightViewMuteControl,
   FIGHT_VIEW_HUD_BELOW_INSET,
+  FIGHT_VIEW_HUD_BELOW_INSET_V2,
   FIGHT_VIEW_KO_HOLD_MS,
   FIGHT_VIEW_REWATCH_FAST_SPEED,
   initialCalloutQueueState,
@@ -348,12 +349,15 @@ export function ReplaySlot(): React.ReactElement {
     fighters,
   });
   const farName = fighterDisplayName(fighters[1]?.characterId, fighters);
+  const combatV2 = confirmed.replay.rulesVersion === 'combat-v2';
+  const hudBelowInset = combatV2 ? FIGHT_VIEW_HUD_BELOW_INSET_V2 : FIGHT_VIEW_HUD_BELOW_INSET;
 
   const arenaOverlay = (
     <>
       {!showResultOverlay ? (
         <FightViewHud
           topInset={topInset}
+          combatV2={combatV2}
           near={{
             botName: nearName,
             ownerLabel: 'You',
@@ -369,7 +373,7 @@ export function ReplaySlot(): React.ReactElement {
       ) : null}
       {isRewatch && !showResultOverlay ? (
         <View
-          style={[styles.backWrap, { top: topInset + FIGHT_VIEW_HUD_BELOW_INSET + 4 }]}
+          style={[styles.backWrap, { top: topInset + hudBelowInset + 4 }]}
           testID="fight-view-back-wrap"
         >
           <GlyphButton
@@ -395,7 +399,7 @@ export function ReplaySlot(): React.ReactElement {
       ) : null}
       {!showResultOverlay ? (
         <ArenaLocationTag
-          top={topInset + FIGHT_VIEW_HUD_BELOW_INSET + 6}
+          top={topInset + hudBelowInset + 6}
           left={arenaLocationTagLeft(isRewatch)}
         />
       ) : null}

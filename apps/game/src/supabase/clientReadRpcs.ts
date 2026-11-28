@@ -28,6 +28,22 @@ export type OwnedCharacterRpcOk = {
   readonly displayName: string;
   /** Lanista / Botore name from profiles.display_name (D11). */
   readonly botoreName?: string | null;
+  /** ENG-3: latest build rules version when present. */
+  readonly rulesVersion?: string | null;
+  /** ENG-3: one-shot retune still available. */
+  readonly retuneAvailable?: boolean;
+  readonly freePoints?: {
+    readonly str: number;
+    readonly spd: number;
+    readonly agi: number;
+    readonly sta: number;
+  } | null;
+  readonly core?: {
+    readonly str: number;
+    readonly spd: number;
+    readonly agi: number;
+    readonly sta: number;
+  } | null;
 };
 
 export type OpponentRosterEntry = {

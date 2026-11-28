@@ -28,6 +28,7 @@
     "@babel/runtime": "^7.25.0",
     "@botore/combat-engine": "workspace:*",
     "@botore/contracts": "workspace:*",
+    "@botore/domain": "workspace:*",
     "@botore/replay": "workspace:*",
     "@botore/rng": "workspace:*",
     "@botore/test-fixtures": "workspace:*",
