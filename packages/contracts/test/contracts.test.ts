@@ -75,6 +75,10 @@ describe('API contracts', () => {
       false,
     );
     expect(Value.Check(FightComputeResponseSchema, { ...ok, xpAwarded: 0 })).toBe(false);
+    expect(
+      Value.Check(FightComputeResponseSchema, { ...ok, coinsAwarded: 20, coinBalance: 220 }),
+    ).toBe(true);
+    expect(Value.Check(FightComputeResponseSchema, { ...ok, coinsAwarded: -1 })).toBe(false);
   });
 
   it('opponent schema rejects negative stats', () => {

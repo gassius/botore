@@ -18,9 +18,20 @@ C3 adapters call these names directly (`apps/game/src/supabase/clientReadRpcs.ts
 | `select_active_character(id)`                   | auth.uid()          | E4 write: `{ ok, characterId, displayName }`                                                                                      |
 | `list_opponent_roster()`                        | none                | `{ ok: true, opponents: [{ characterId, displayName, botoreName, wins, losses }] }` (0033)                                        |
 | `get_fight_allowance_summary()`                 | none (`auth.uid()`) | E3: `{ ok, fightsRemaining, limit, scope, refillPolicy, nextRefillAt, utcDay, allowancesRemaining }` — see below                  |
+| `get_coin_balance()`                            | none (`auth.uid()`) | Coins: `{ ok: true, balance }` — player (account) balance; `0` if no row yet (0044)                                               |
 | `list_ranking()`                                | none (`auth.uid()`) | `{ ok: true, rows: [{ rank, characterId, displayName, isCurrentBot, totalXp }] }`                                                 |
 | `list_bot_ranking()`                            | none (`auth.uid()`) | `{ ok: true, tab: "bots", rows: [...] }` — see `docs/backend/ranking.md` (E2)                                                     |
 | `list_botore_ranking()`                         | none (`auth.uid()`) | `{ ok: true, tab: "botores", rows: [...] }` — see `docs/backend/ranking.md` (E2)                                                  |
+
+### Coins (`get_coin_balance`)
+
+Migration `0044_coins.sql`. Player (account) balance — never per-bot.
+Client reads `{ ok, balance }` only; no table `GRANT`. Fight awards are
+config-driven (`coin_rules`) via an AFTER INSERT trigger on
+`progression_ledger` (no edits to `persist_fight_result`). combat-v1 may
+also return additive `coinsAwarded` / `coinBalance` from
+`get_battle_coin_award` (service_role); omit those fields if the helper
+fails. **Carlos yes** required before merge.
 
 ### E3 fight quota (`get_fight_allowance_summary`)
 

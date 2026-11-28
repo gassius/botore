@@ -50,6 +50,8 @@ function confirmedStub(
     rulesVersion: 'combat-v1',
     replayChecksum: 'checksum-hidden',
     xpAwarded: 24,
+    coinsAwarded: 20,
+    coinBalance: 220,
     allowancesRemaining: 2,
     utcDay: '2026-11-17',
     persistence: 'persisted',

@@ -26,6 +26,8 @@ export type ResultOverlayOutcomeKind = 'victory' | 'defeat' | 'draw';
 export type ResultCardModel = {
   readonly outcomeKind: ResultOverlayOutcomeKind;
   readonly xpAwarded: number;
+  /** Server-confirmed coin award only — 0 / omit UI when not confirmed. */
+  readonly coinsAwarded: number;
   readonly levelLabel: string | null;
   readonly xpBarOldRatio: number;
   readonly xpBarNewRatio: number;

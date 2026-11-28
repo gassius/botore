@@ -46,4 +46,18 @@ describe('mapChangedFilesToRoutes', () => {
       ALL_FIRST_RUN_ROUTES,
     );
   });
+
+  it('maps coins module to Stable / CreateBot / Customise / Opponents / FightResult', () => {
+    const routes = mapChangedFilesToRoutes(['apps/game/src/coins/CoinBalance.tsx']);
+    for (const expected of ['Stable', 'CreateBot', 'Customise', 'Opponents', 'FightResult']) {
+      assert.ok(routes.includes(expected), `missing ${expected} in ${routes.join(',')}`);
+    }
+  });
+
+  it('maps coin assets to the same coin surface set', () => {
+    const routes = mapChangedFilesToRoutes(['apps/game/assets/coins/coin-20pt@3x.png']);
+    for (const expected of ['Stable', 'CreateBot', 'Customise', 'Opponents', 'FightResult']) {
+      assert.ok(routes.includes(expected), `missing ${expected} in ${routes.join(',')}`);
+    }
+  });
 });

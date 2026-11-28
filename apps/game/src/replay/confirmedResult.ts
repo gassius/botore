@@ -43,6 +43,10 @@ export interface ConfirmedFightResult {
   readonly replayChecksum: string;
   readonly outcome: BattleOutcome;
   readonly xpAwarded: number | null;
+  /** Server-confirmed coin award only — never invent client-side. */
+  readonly coinsAwarded: number | null;
+  /** Server-confirmed balance after award — null when omitted. */
+  readonly coinBalance: number | null;
   readonly allowancesRemaining: number | null;
   readonly utcDay: string | null;
   readonly persistence: 'persisted' | 'repeated' | null;
@@ -148,6 +152,8 @@ export function confirmedResultFromFightResponse(
     replayChecksum: response.replayChecksum,
     outcome: outcomeFromReplay(replay),
     xpAwarded: response.xpAwarded,
+    coinsAwarded: typeof response.coinsAwarded === 'number' ? response.coinsAwarded : null,
+    coinBalance: typeof response.coinBalance === 'number' ? response.coinBalance : null,
     allowancesRemaining: response.allowancesRemaining,
     utcDay: response.utcDay,
     persistence: response.persistence,
@@ -197,6 +203,8 @@ export function confirmedResultFromFightSuccess(fight: FightSuccess): ConfirmedF
     replayChecksum: fight.replayChecksum || replay.checksum,
     outcome: outcomeFromReplay(replay),
     xpAwarded: fight.xpAwarded,
+    coinsAwarded: typeof fight.coinsAwarded === 'number' ? fight.coinsAwarded : null,
+    coinBalance: typeof fight.coinBalance === 'number' ? fight.coinBalance : null,
     allowancesRemaining: fight.allowancesRemaining,
     utcDay: fight.utcDay,
     persistence,
@@ -231,6 +239,8 @@ export function confirmedResultFromDevReplay(
     replayChecksum: replay.checksum,
     outcome: outcomeFromReplay(replay),
     xpAwarded: null,
+    coinsAwarded: null,
+    coinBalance: null,
     allowancesRemaining: null,
     utcDay: null,
     persistence: null,

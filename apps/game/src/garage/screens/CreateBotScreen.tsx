@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTrialUiAudio } from '../../audio/useTrialUiAudio';
 import { BotAssemblerSlot } from '../../bot/BotAssemblerSlot';
+import { CoinBalance } from '../../coins';
 import { peekCaptureIntent } from '../../design-capture/captureIntentState';
 import { isDesignCaptureEnabled } from '../../design-capture';
 import { useFirstRun } from '../../first-run/FirstRunContext';
@@ -182,6 +183,7 @@ export function CreateBotScreen(props: {
             uiAudio.playCue('uiBack');
             props.onBack();
           }}
+          right={<CoinBalance testID="create-bot-coin-balance" />}
           testID="create-bot-header"
         />
         <View style={styles.fullBody}>
@@ -224,6 +226,7 @@ export function CreateBotScreen(props: {
             uiAudio.playCue('uiBack');
             props.onBack();
           }}
+          right={<CoinBalance testID="create-bot-coin-balance" />}
           testID="create-bot-header"
         />
 

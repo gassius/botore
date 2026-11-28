@@ -4,6 +4,7 @@ import { SupabaseLoadoutSaveAdapter } from '../src/garage/loadout/SupabaseLoadou
 import { createRankingReadClient } from '../src/ranking/createRankingReadClient';
 import { SupabaseRankingReadAdapter } from '../src/ranking/adapters/SupabaseRankingReadAdapter';
 import {
+  COIN_BALANCE_RPC,
   FIGHT_ALLOWANCE_SUMMARY_RPC,
   LIST_BOT_RANKING_RPC,
   OPPONENT_ROSTER_RPC,
@@ -16,6 +17,10 @@ afterEach(() => {
 });
 
 describe('ticket B client-read RPC adapters', () => {
+  it('exports COIN_BALANCE_RPC contract name', () => {
+    expect(COIN_BALANCE_RPC).toBe('get_coin_balance');
+  });
+
   it('resolveOwnedCharacter calls get_owned_character (no characters table SELECT)', async () => {
     const fetches: string[] = [];
     vi.stubGlobal(

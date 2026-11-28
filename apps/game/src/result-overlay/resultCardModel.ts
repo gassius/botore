@@ -89,6 +89,10 @@ export function buildResultCardModel(
     confirmed.serverConfirmed && typeof confirmed.xpAwarded === 'number'
       ? Math.max(0, confirmed.xpAwarded)
       : 0;
+  const coinsAwarded =
+    confirmed.serverConfirmed && typeof confirmed.coinsAwarded === 'number'
+      ? Math.max(0, confirmed.coinsAwarded)
+      : 0;
   const record = options.record ?? null;
   const opponentBotName = fighterDisplayName(fighters[1]?.characterId, fighters);
   const opponentBotoreName =
@@ -107,6 +111,7 @@ export function buildResultCardModel(
   return {
     outcomeKind,
     xpAwarded,
+    coinsAwarded,
     levelLabel: typeof record?.level === 'number' ? `Level ${record.level}` : null,
     xpBarOldRatio: oldRatio,
     xpBarNewRatio: Math.max(oldRatio, newRatio),

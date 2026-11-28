@@ -309,3 +309,80 @@ Deno.test('handler rejects empty opponentId without calling prepareFightContext'
   const body = await res.json();
   assertEquals(body.code, 'invalid_body');
 });
+
+Deno.test('handler includes coinsAwarded/coinBalance when loadCoinAward succeeds', async () => {
+  const res = await handleCombatRequest(
+    post({ opponentId: 'opp-sir-bot' }),
+    baseDeps({
+      loadCoinAward: async () => ({ coinsAwarded: 20, coinBalance: 220 }),
+    }),
+  );
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.coinsAwarded, 20);
+  assertEquals(body.coinBalance, 220);
+  assertEquals(body.xpAwarded, 2);
+});
+
+Deno.test('handler includes coin fields on repeated idempotent response', async () => {
+  const originalId = '0b3f7c9e-aaaa-4bbb-8ccc-ddddeeeeffff';
+  const res = await handleCombatRequest(
+    post({ opponentId: 'opp-sir-bot' }, { 'Idempotency-Key': 'retry-coin-0001' }),
+    baseDeps({
+      lookupFightByIdempotency: async () => ({
+        ok: true,
+        found: true,
+        battleId: originalId,
+        xpAwarded: 2,
+        replayChecksum: 'c'.repeat(64),
+        winnerId: 'player-hero',
+        reason: 'defeat',
+        seed: 'cd'.repeat(32),
+        utcDay: '2026-11-08',
+        allowancesRemaining: 0,
+        replay: {
+          replayVersion: 1,
+          rulesVersion: 'combat-v1',
+          battleId: originalId,
+          seed: 'cd'.repeat(32),
+          inputHash: 'a'.repeat(64),
+          fighters: [{}, {}],
+          events: [{ type: 'battle_started' }, { type: 'battle_ended' }],
+          outcome: { winner: 'player-hero', loser: 'opp-sir-bot', reason: 'defeat' },
+          checksum: 'c'.repeat(64),
+        },
+        loadoutVersionIds: {
+          attacker: '0b3f7c9e-1111-4222-8333-944455566677',
+          defender: '0b3f7c9e-2222-4333-8444-955566677788',
+        },
+        atlasVersions: { attacker: 'v1', defender: 'v1' },
+      }),
+      loadCoinAward: async (_accountId, battleId) => {
+        assertEquals(battleId, originalId);
+        return { coinsAwarded: 20, coinBalance: 220 };
+      },
+    }),
+  );
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.repeated, true);
+  assertEquals(body.coinsAwarded, 20);
+  assertEquals(body.coinBalance, 220);
+});
+
+Deno.test('handler omits coin fields and still 200 when loadCoinAward fails', async () => {
+  const res = await handleCombatRequest(
+    post({ opponentId: 'opp-sir-bot' }),
+    baseDeps({
+      loadCoinAward: async () => {
+        throw new Error('coin rpc down');
+      },
+    }),
+  );
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.status, 'completed');
+  assertEquals(body.xpAwarded, 2);
+  assertEquals('coinsAwarded' in body, false);
+  assertEquals('coinBalance' in body, false);
+});

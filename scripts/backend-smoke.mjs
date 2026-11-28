@@ -711,6 +711,141 @@ console.log('SMOKE-OK prepare_fight_context');
   if (adminBattles < 1) fail('admin_recent_battles empty after persist');
   console.log('SMOKE-OK persist_fight_result idempotent + defender XP guard');
 
+  // 0044 coins: win award + idempotent retry (before/after counts — not absolute 220)
+  {
+    const coinBalBefore = Number(
+      psql(
+        `select coalesce((select balance from player_coins where account_id='${DEV_ACCOUNT_ID}'),0)`,
+      ),
+    );
+    const coinLedgerBefore = Number(
+      psql(`select count(*) from coin_ledger where account_id='${DEV_ACCOUNT_ID}'`),
+    );
+    const coinDay = psql(`select (now() at time zone 'utc')::date`);
+    // Free a slot so the coin smoke fight can persist.
+    psql(`
+      update fight_allowances set used_at = null
+       where fight_allowance_id = (
+         select fight_allowance_id from fight_allowances
+          where account_id='${DEV_ACCOUNT_ID}' and utc_day='${coinDay}'
+          order by slot_index limit 1
+       );
+    `);
+    const coinBattle = psql(`select gen_random_uuid()`);
+    const coinKey = `smoke-coins-${Date.now()}`;
+    const coinSeed = 'ab'.repeat(16);
+    const coinChecksum = 'cd'.repeat(32);
+    const coinInputHash = 'ef'.repeat(32);
+    const coinPersist = psql(`
+      select public.persist_fight_result(
+        '${DEV_ACCOUNT_ID}',
+        '${coinKey}',
+        'opp-sir-bot',
+        '${coinBattle}',
+        '${coinSeed}',
+        'combat-v1',
+        jsonb_build_object(
+          'replayVersion', 1, 'rulesVersion', 'combat-v1',
+          'battleId', '${coinBattle}', 'seed', '${coinSeed}',
+          'inputHash', '${coinInputHash}', 'checksum', '${coinChecksum}',
+          'fighters', '[]'::jsonb, 'events', '[]'::jsonb,
+          'outcome', jsonb_build_object('winner','player-hero','loser','opp-sir-bot','reason','defeat')
+        ),
+        jsonb_build_object(
+          'characterId','player-hero','hp',30,'weaponKind','sword','weaponPower',3,
+          'loadoutVersionId', '${atkLoadout}'
+        ),
+        jsonb_build_object(
+          'characterId','opp-sir-bot','hp',34,'weaponKind','sword','weaponPower',3,
+          'loadoutVersionId', '${defLoadout}'
+        ),
+        '${coinDay}'
+      )::text
+        from (select set_config('request.jwt.claim.role','service_role',true)) as _auth;
+    `);
+    let coinBody;
+    try {
+      coinBody = JSON.parse(coinPersist);
+    } catch {
+      fail(`coins persist not JSON: ${coinPersist}`);
+    }
+    if (!coinBody.ok) fail(`coins persist not ok: ${coinPersist}`);
+    if (coinBody.xpAwarded !== 2) fail(`coins expected win xp=2, got ${coinBody.xpAwarded}`);
+    const coinBalAfter = Number(
+      psql(
+        `select coalesce((select balance from player_coins where account_id='${DEV_ACCOUNT_ID}'),0)`,
+      ),
+    );
+    const winAmount = Number(psql(`select amount from coin_rules where rule_key='fight_win'`));
+    if (coinBalAfter !== coinBalBefore + winAmount) {
+      fail(`coins balance ${coinBalBefore}→${coinBalAfter}, expected +${winAmount}`);
+    }
+    const coinRetryBattle = psql(`select gen_random_uuid()`);
+    const coinRetry = psql(`
+      select public.persist_fight_result(
+        '${DEV_ACCOUNT_ID}',
+        '${coinKey}',
+        'opp-sir-bot',
+        '${coinRetryBattle}',
+        '${coinSeed}',
+        'combat-v1',
+        jsonb_build_object(
+          'replayVersion', 1, 'rulesVersion', 'combat-v1',
+          'battleId', '${coinRetryBattle}', 'seed', '${coinSeed}',
+          'inputHash', '${coinInputHash}', 'checksum', '${coinChecksum}',
+          'fighters', '[]'::jsonb, 'events', '[]'::jsonb,
+          'outcome', jsonb_build_object('winner','player-hero','loser','opp-sir-bot','reason','defeat')
+        ),
+        jsonb_build_object(
+          'characterId','player-hero','hp',30,'weaponKind','sword','weaponPower',3,
+          'loadoutVersionId', '${atkLoadout}'
+        ),
+        jsonb_build_object(
+          'characterId','opp-sir-bot','hp',34,'weaponKind','sword','weaponPower',3,
+          'loadoutVersionId', '${defLoadout}'
+        ),
+        '${coinDay}'
+      )::text
+        from (select set_config('request.jwt.claim.role','service_role',true)) as _auth;
+    `);
+    let coinRetryBody;
+    try {
+      coinRetryBody = JSON.parse(coinRetry);
+    } catch {
+      fail(`coins retry not JSON: ${coinRetry}`);
+    }
+    if (!coinRetryBody.ok || !coinRetryBody.repeated)
+      fail(`coins retry expected repeated: ${coinRetry}`);
+    const coinBalRetry = Number(
+      psql(
+        `select coalesce((select balance from player_coins where account_id='${DEV_ACCOUNT_ID}'),0)`,
+      ),
+    );
+    const coinLedgerAfter = Number(
+      psql(`select count(*) from coin_ledger where account_id='${DEV_ACCOUNT_ID}'`),
+    );
+    if (coinBalRetry !== coinBalAfter)
+      fail(`coins retry changed balance ${coinBalAfter}→${coinBalRetry}`);
+    if (coinLedgerAfter !== coinLedgerBefore + 1) {
+      fail(`coins ledger ${coinLedgerBefore}→${coinLedgerAfter}, expected +1`);
+    }
+    const coinRpc = psql(
+      `select public.get_coin_balance()::text
+         from (select set_config('request.jwt.claim.role', 'authenticated', true),
+                      set_config('request.jwt.claim.sub', '${DEV_ACCOUNT_ID}', true)) as _jwt;`,
+    );
+    let coinRpcBody;
+    try {
+      coinRpcBody = JSON.parse(coinRpc);
+    } catch {
+      fail(`get_coin_balance not JSON: ${coinRpc}`);
+    }
+    if (!coinRpcBody.ok || typeof coinRpcBody.balance !== 'number') {
+      fail(`get_coin_balance unexpected: ${coinRpc}`);
+    }
+    console.log('SMOKE-OK coins award + idempotent retry + get_coin_balance');
+  }
+
   // F4: drain the battle_completed outbox row written by persist.
   const pendingBefore = Number(
     psql(

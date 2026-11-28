@@ -42,6 +42,10 @@ const RULES = [
   { re: /apps\/game\/src\/ranking\//, routes: ['Ranking'] },
   { re: /apps\/game\/src\/settings\//, routes: ['Settings'] },
   { re: /apps\/game\/src\/session-failure\//, routes: ['Opponents', 'Ranking'] },
+  {
+    re: /apps\/game\/src\/coins\/|apps\/game\/assets\/coins\//,
+    routes: ['Stable', 'CreateBot', 'Customise', 'Opponents', 'FightResult'],
+  },
   { re: /apps\/game\/src\/garage\/screens\/.*[Cc]reate/, routes: ['CreateBot'] },
   {
     re: /apps\/game\/src\/garage\/.*[Cc]ustomise|apps\/game\/src\/.*customise/,

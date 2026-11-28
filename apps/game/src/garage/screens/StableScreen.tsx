@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTrialUiAudio } from '../../audio/useTrialUiAudio';
+import { CoinBalance } from '../../coins';
 import { useFirstRun } from '../../first-run/FirstRunContext';
 import {
   BrandWordmark,
@@ -248,7 +249,10 @@ export function StableScreen(props: {
     <View style={styles.root} testID="stable-root">
       <ScreenChrome testID="slot-stable" scroll={false} footer={footer}>
         <View style={styles.body}>
-          <BrandWordmark width={140} />
+          <View style={styles.wordmarkRow} testID="ludus-wordmark-row">
+            <BrandWordmark width={140} />
+            <CoinBalance testID="ludus-coin-balance" />
+          </View>
           <ScreenHeader title={STABLE_HOME_TITLE} />
           <Text style={styles.counter} allowFontScaling testID="ludus-bots-counter">
             Your bots · {ownedCount} / {cap}
@@ -402,6 +406,13 @@ const styles = StyleSheet.create({
     gap: 8,
     minHeight: 0,
     alignItems: 'center',
+  },
+  wordmarkRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
   },
   /**
    * Art: ~16pt below the card to Customise, with page dots in that gap.

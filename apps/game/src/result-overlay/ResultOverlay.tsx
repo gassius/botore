@@ -16,6 +16,7 @@ import { ResultDefeatPose, ResultPlate, ResultVictoryPoseSlot } from '../result-
 import { assemblerLoadoutFromBuild } from '../replay/fighterLoadout';
 import type { ConfirmedFightResult } from '../replay/confirmedResult';
 import { BotAssembler } from '../assembler';
+import { CoinAward } from '../coins';
 import { buildResultCardModel, formatVsParts } from './resultCardModel';
 import type { BotFightRecordSnapshot } from './types';
 import { RESULT_OVERLAY_DIM_OPACITY, RESULT_PLATE_DROP_MS } from './types';
@@ -259,6 +260,9 @@ export function ResultOverlay({
             <Text style={styles.xp} allowFontScaling testID={`${testID}-xp`}>
               +{xpDisplay} XP
             </Text>
+            {card.coinsAwarded > 0 ? (
+              <CoinAward amount={card.coinsAwarded} testID={`${testID}-coins`} />
+            ) : null}
             {card.levelLabel ? (
               <Text style={styles.level} allowFontScaling testID={`${testID}-level`}>
                 {card.levelLabel}

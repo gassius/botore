@@ -15,6 +15,7 @@ import {
   xpTickVariation,
 } from '../audio';
 import { useTrialUiAudio } from '../audio/useTrialUiAudio';
+import { CoinAward } from '../coins';
 import { GaragePanel, Nameplate, garageTag } from '../garage-tag';
 import { paintDisplayLabel, weaponDisplayLabel } from '../garage/loadout/proofCatalogue';
 import type { ConfirmedFightResult } from './confirmedResult';
@@ -144,10 +145,15 @@ export function FightResultContent({
         </Text>
         {confirmed.serverConfirmed ? (
           <>
-            <Text style={styles.xp} allowFontScaling testID={`${testID}-xp`}>
-              XP awarded: {xpDisplay}
-              {xpTarget > xpDisplay ? ` / ${xpTarget}` : ''}
-            </Text>
+            <View style={styles.rewardRow} testID={`${testID}-rewards`}>
+              <Text style={styles.xp} allowFontScaling testID={`${testID}-xp`}>
+                +{xpDisplay} XP
+                {xpTarget > xpDisplay ? ` / ${xpTarget}` : ''}
+              </Text>
+              {typeof confirmed.coinsAwarded === 'number' && confirmed.coinsAwarded > 0 ? (
+                <CoinAward amount={confirmed.coinsAwarded} testID={`${testID}-coins`} />
+              ) : null}
+            </View>
             <View
               style={styles.xpTrack}
               testID={`${testID}-xp-bar`}
@@ -225,11 +231,16 @@ const styles = StyleSheet.create({
     color: garageTag.graphite,
     lineHeight: 20,
   },
+  rewardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 4,
+  },
   xp: {
     fontWeight: '800',
     fontSize: 15,
     color: garageTag.graphite,
-    marginTop: 4,
   },
   xpTrack: {
     height: 10,

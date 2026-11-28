@@ -139,3 +139,50 @@ Deno.test('Auth-accepted token returns user id (no JWT-secret env required)', as
   const id = await deps.getUserId('Bearer real-session-token');
   assertEquals(id, '00000000-0000-4000-8000-000000000001');
 });
+
+Deno.test('loadCoinAward maps get_battle_coin_award RPC payload', async () => {
+  let rpcName = '';
+  let rpcArgs: Record<string, unknown> = {};
+  const deps = createCombatDeps(envWithoutJwtSecrets(), {
+    createAdminClient: () => ({
+      async rpc(fn, args) {
+        rpcName = fn;
+        rpcArgs = args;
+        return {
+          data: { ok: true, coinsAwarded: 20, coinBalance: 220 },
+          error: null,
+        };
+      },
+      from() {
+        throw new Error('unused');
+      },
+    }),
+  });
+  assertEquals(typeof deps.loadCoinAward, 'function');
+  const award = await deps.loadCoinAward!(
+    '00000000-0000-4000-8000-000000000001',
+    '0b3f7c9e-1111-4222-8333-944455566677',
+  );
+  assertEquals(rpcName, 'get_battle_coin_award');
+  assertEquals(rpcArgs.p_account_id, '00000000-0000-4000-8000-000000000001');
+  assertEquals(rpcArgs.p_battle_id, '0b3f7c9e-1111-4222-8333-944455566677');
+  assertEquals(award, { coinsAwarded: 20, coinBalance: 220 });
+});
+
+Deno.test('loadCoinAward returns null when RPC payload is incomplete', async () => {
+  const deps = createCombatDeps(envWithoutJwtSecrets(), {
+    createAdminClient: () => ({
+      async rpc() {
+        return { data: { ok: true }, error: null };
+      },
+      from() {
+        throw new Error('unused');
+      },
+    }),
+  });
+  const award = await deps.loadCoinAward!(
+    '00000000-0000-4000-8000-000000000001',
+    '0b3f7c9e-1111-4222-8333-944455566677',
+  );
+  assertEquals(award, null);
+});

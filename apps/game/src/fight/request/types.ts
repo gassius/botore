@@ -31,6 +31,10 @@ export type FightSuccess = {
   readonly replay: unknown;
   readonly replayChecksum: string;
   readonly xpAwarded: number;
+  /** Present only when combat-v1 returns a number (omit when coin RPC fails). */
+  readonly coinsAwarded?: number;
+  /** Present only when combat-v1 returns a number (omit when coin RPC fails). */
+  readonly coinBalance?: number;
   readonly allowancesRemaining: number;
   readonly utcDay: string;
   readonly repeated: boolean;

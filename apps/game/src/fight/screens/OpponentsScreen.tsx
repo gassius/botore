@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTrialUiAudio } from '../../audio/useTrialUiAudio';
 import { BotAssemblerSlot } from '../../bot/BotAssemblerSlot';
+import { CoinBalance } from '../../coins';
 import {
   OPPONENTS_LIST,
   PrimaryButton,
@@ -137,6 +138,7 @@ export function OpponentsScreen(props: {
             uiAudio.playCue('uiBack');
             props.onBack();
           }}
+          right={<CoinBalance testID="opponents-coin-balance" />}
         />
 
         {candidatesKind === 'unavailable' ? (
