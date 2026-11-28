@@ -269,8 +269,9 @@ describe('D3 Customise one screen (390×844)', () => {
     expect(layout.scrollViewportHeight).toBeGreaterThan(500);
     expect(layout.footerRetained).toBe(true);
     // Flex stage budget: max 410, min 300 — shrinks before banners/footer clip.
-    expect(CUSTOMISE_STAGE_HEIGHT).toBe(410);
-    expect(CUSTOMISE_STAGE_MIN_HEIGHT).toBe(300);
+    // UX-2 shortens the stage so stats panel + taller cards fit.
+    expect(CUSTOMISE_STAGE_HEIGHT).toBe(188);
+    expect(CUSTOMISE_STAGE_MIN_HEIGHT).toBe(160);
     expect(CUSTOMISE_STAGE_MIN_HEIGHT).toBeLessThan(CUSTOMISE_STAGE_HEIGHT);
   });
 

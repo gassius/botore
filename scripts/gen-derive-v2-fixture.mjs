@@ -1,0 +1,326 @@
+#!/usr/bin/env node
+/**
+ * Generate supabase/tests/fixtures/derive-v2.sql from ENG-1 deriveFighterV2 / quirkFor.
+ *
+ * Usage:
+ *   node scripts/gen-derive-v2-fixture.mjs           # write fixture
+ *   node scripts/gen-derive-v2-fixture.mjs --check   # CI: fail if stale
+ */
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  BALANCED_FREE_POINTS,
+  EQUIPMENT_PROFILES,
+  FRAME_PROFILES,
+} from '../packages/domain/dist/attribute-profiles.js';
+import { deriveFighterV2, quirkFor } from '../packages/domain/dist/attributes.js';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, '..');
+const OUT = join(ROOT, 'supabase/tests/fixtures/derive-v2.sql');
+
+const NPC_CSV = join(
+  '/cursor/stores/bc-5a7e5278-ae46-41fa-b832-db846a325e85/inbox/attributes-fights-2026-11-28/npc_migration.csv',
+);
+
+const ZERO_QUIRK = { qa: 0, ha: 0, ap: 0, bd: 0, dd: 0, rd: 0 };
+
+const WORKED = [
+  {
+    id: 'ex-balanced',
+    name: 'Balanced',
+    core: { str: 3, spd: 3, agi: 3, sta: 3 },
+    weaponId: 'weapon-sword',
+    weaponKind: 'sword',
+  },
+  {
+    id: 'ex-brute',
+    name: 'Brute',
+    core: { str: 8, spd: 1, agi: 1, sta: 2 },
+    weaponId: 'weapon-hammer',
+    weaponKind: 'axe',
+  },
+  {
+    id: 'ex-striker',
+    name: 'Striker',
+    core: { str: 2, spd: 7, agi: 2, sta: 1 },
+    weaponId: 'weapon-dagger',
+    weaponKind: 'dagger',
+  },
+  {
+    id: 'ex-evader',
+    name: 'Evader',
+    core: { str: 1, spd: 3, agi: 7, sta: 1 },
+    weaponId: 'weapon-spear',
+    weaponKind: 'sword',
+  },
+  {
+    id: 'ex-tank',
+    name: 'Tank',
+    core: { str: 3, spd: 1, agi: 1, sta: 7 },
+    weaponId: 'weapon-shield',
+    weaponKind: 'dagger',
+  },
+  {
+    id: 'ex-bruiser',
+    name: 'Bruiser',
+    core: { str: 5, spd: 2, agi: 1, sta: 4 },
+    weaponId: 'weapon-mace',
+    weaponKind: 'axe',
+  },
+];
+
+const BODIES = ['body-chassis', 'body-boiler', 'body-slab'];
+const LEGS = ['legs-stock', 'legs-piston'];
+const HEADS = ['head-visor', 'head-welder', 'head-can'];
+const EQUIP_SETS = [
+  ['weapon-sword', 'arms-stock'],
+  ['weapon-axe', 'arms-heavy'],
+];
+
+function freeSplits() {
+  const out = [];
+  for (let str = 0; str <= 6; str++) {
+    for (let spd = 0; spd <= 6 - str; spd++) {
+      for (let agi = 0; agi <= 6 - str - spd; agi++) {
+        out.push({ str, spd, agi, sta: 6 - str - spd - agi });
+      }
+    }
+  }
+  return out;
+}
+
+function sqlLit(v) {
+  return `'${String(v).replace(/'/g, "''")}'`;
+}
+
+function sqlJson(obj) {
+  return sqlLit(JSON.stringify(obj));
+}
+
+function loadNpcs() {
+  try {
+    const lines = readFileSync(NPC_CSV, 'utf8').trim().split('\n').slice(1);
+    return lines.map((line) => {
+      const [character_id, , , , , weapon_kind, core_str, core_spd, core_agi, core_sta] =
+        line.split(',');
+      return {
+        character_id,
+        weapon_kind,
+        core: {
+          str: Number(core_str),
+          spd: Number(core_spd),
+          agi: Number(core_agi),
+          sta: Number(core_sta),
+        },
+      };
+    });
+  } catch {
+    // Fallback when inbox CSV is unavailable (CI): embed the 28 ids from design pack.
+    return [
+      ['player-hero', 'sword', 3, 3, 3, 3],
+      ['opp-sir-bot', 'axe', 4, 3, 2, 3],
+      ['opp-dex-bot', 'sword', 2, 4, 3, 3],
+      ['opp-hp-bot', 'axe', 6, 2, 1, 3],
+      ['npc-bot-rivet', 'sword', 4, 3, 2, 3],
+      ['npc-bot-brace', 'axe', 4, 3, 2, 3],
+      ['npc-bot-girder', 'dagger', 2, 4, 3, 3],
+      ['npc-bot-keel', 'sword', 3, 3, 3, 3],
+      ['npc-bot-barnacle', 'dagger', 2, 3, 4, 3],
+      ['npc-bot-helix', 'dagger', 2, 4, 3, 3],
+      ['npc-bot-spool', 'axe', 4, 3, 2, 3],
+      ['npc-bot-arc', 'sword', 4, 3, 2, 3],
+      ['npc-bot-cog', 'axe', 4, 3, 3, 2],
+      ['npc-bot-sprocket', 'dagger', 2, 3, 4, 3],
+      ['npc-bot-ratchet', 'sword', 3, 3, 3, 3],
+      ['npc-bot-forge', 'axe', 5, 2, 2, 3],
+      ['npc-bot-hammer', 'axe', 4, 2, 2, 4],
+      ['npc-bot-current', 'dagger', 2, 4, 3, 3],
+      ['npc-bot-junk', 'sword', 3, 3, 3, 3],
+      ['npc-bot-shard', 'dagger', 2, 4, 4, 2],
+      ['npc-bot-tangle', 'axe', 4, 3, 2, 3],
+      ['npc-bot-surge', 'sword', 3, 3, 3, 3],
+      ['npc-bot-zap', 'dagger', 2, 3, 3, 4],
+      ['npc-bot-patina', 'sword', 3, 3, 3, 3],
+      ['npc-bot-stroke', 'axe', 4, 3, 2, 3],
+      ['npc-bot-cam', 'sword', 3, 3, 3, 3],
+      ['npc-bot-cinder', 'axe', 3, 3, 3, 3],
+      ['npc-bot-flare', 'dagger', 2, 3, 3, 4],
+    ].map(([character_id, weapon_kind, str, spd, agi, sta]) => ({
+      character_id,
+      weapon_kind,
+      core: { str, spd, agi, sta },
+    }));
+  }
+}
+
+function weaponPartForKind(kind) {
+  if (kind === 'axe') return 'weapon-axe';
+  if (kind === 'dagger') return 'weapon-dagger';
+  return 'weapon-sword';
+}
+
+function buildSql() {
+  const lines = [];
+  lines.push('-- AUTO-GENERATED by scripts/gen-derive-v2-fixture.mjs — do not edit by hand.');
+  lines.push('-- Loaded via \\ir from supabase/tests/run.sql.');
+  lines.push('');
+  lines.push('create temporary table if not exists derive_v2_expected (');
+  lines.push('  kind text not null,');
+  lines.push('  case_id text not null,');
+  lines.push('  expected jsonb not null,');
+  lines.push('  primary key (kind, case_id)');
+  lines.push(');');
+  lines.push('truncate derive_v2_expected;');
+  lines.push('');
+
+  // Quirk goldens + 500 ids
+  const quirkIds = [
+    'player-hero',
+    'npc-forge',
+    'golden-bot-alpha',
+    ...loadNpcs().map((n) => n.character_id),
+    'utf8-quirк-β', // multibyte
+  ];
+  for (let i = 0; i < 500; i++) quirkIds.push(`id-${i}`);
+  const uniqueQuirk = [...new Set(quirkIds)];
+  for (const id of uniqueQuirk) {
+    lines.push(
+      `insert into derive_v2_expected (kind, case_id, expected) values ('quirk', ${sqlLit(id)}, ${sqlJson(quirkFor(id))}::jsonb);`,
+    );
+  }
+  lines.push('');
+
+  // NPCs (stored core + sword/axe/dagger equipment, arms-stock)
+  for (const npc of loadNpcs()) {
+    const weaponId = weaponPartForKind(npc.weapon_kind);
+    const snap = deriveFighterV2({
+      characterId: npc.character_id,
+      displayName: npc.character_id,
+      core: npc.core,
+      equipment: [EQUIPMENT_PROFILES[weaponId], EQUIPMENT_PROFILES['arms-stock']],
+      weaponKind: npc.weapon_kind,
+    });
+    lines.push(
+      `insert into derive_v2_expected (kind, case_id, expected) values ('npc', ${sqlLit(npc.character_id)}, ${sqlJson(snap)}::jsonb);`,
+    );
+  }
+  lines.push('');
+
+  // Worked examples (quirk=0)
+  for (const ex of WORKED) {
+    const snap = deriveFighterV2({
+      characterId: ex.id,
+      displayName: ex.name,
+      core: ex.core,
+      equipment: [EQUIPMENT_PROFILES[ex.weaponId]],
+      weaponKind: ex.weaponKind,
+      quirk: ZERO_QUIRK,
+    });
+    lines.push(
+      `insert into derive_v2_expected (kind, case_id, expected) values ('worked', ${sqlLit(ex.id)}, ${sqlJson(snap)}::jsonb);`,
+    );
+  }
+  lines.push('');
+
+  // 1512 frame×free combos × ≥2 equipment sets → secondaries via derive_secondaries_v2 parity
+  const frees = freeSplits();
+  let combo = 0;
+  for (const body of BODIES) {
+    for (const legs of LEGS) {
+      for (const head of HEADS) {
+        for (const free of frees) {
+          const frame = [FRAME_PROFILES[body], FRAME_PROFILES[legs], FRAME_PROFILES[head]];
+          const core = {
+            str:
+              (frame[0].core?.str ?? 0) +
+              (frame[1].core?.str ?? 0) +
+              (frame[2].core?.str ?? 0) +
+              free.str,
+            spd:
+              (frame[0].core?.spd ?? 0) +
+              (frame[1].core?.spd ?? 0) +
+              (frame[2].core?.spd ?? 0) +
+              free.spd,
+            agi:
+              (frame[0].core?.agi ?? 0) +
+              (frame[1].core?.agi ?? 0) +
+              (frame[2].core?.agi ?? 0) +
+              free.agi,
+            sta:
+              (frame[0].core?.sta ?? 0) +
+              (frame[1].core?.sta ?? 0) +
+              (frame[2].core?.sta ?? 0) +
+              free.sta,
+          };
+          for (const [weaponId, armsId] of EQUIP_SETS) {
+            const weaponKind =
+              EQUIPMENT_PROFILES[weaponId] && weaponId.includes('dagger')
+                ? 'dagger'
+                : weaponId.includes('axe') ||
+                    weaponId.includes('hammer') ||
+                    weaponId.includes('mace')
+                  ? 'axe'
+                  : 'sword';
+            // Map catalogue proxy: spear→sword, shield→dagger, hammer→axe (matches catalogue)
+            let wk = 'sword';
+            if (
+              weaponId === 'weapon-axe' ||
+              weaponId === 'weapon-mace' ||
+              weaponId === 'weapon-hammer'
+            )
+              wk = 'axe';
+            else if (weaponId === 'weapon-dagger' || weaponId === 'weapon-shield') wk = 'dagger';
+            const snap = deriveFighterV2({
+              characterId: `combo-${combo}`,
+              displayName: `c${combo}`,
+              core,
+              equipment: [EQUIPMENT_PROFILES[weaponId], EQUIPMENT_PROFILES[armsId]],
+              weaponKind: wk,
+              quirk: ZERO_QUIRK,
+            });
+            const caseId = `${head}|${body}|${legs}|${free.str},${free.spd},${free.agi},${free.sta}|${weaponId}|${armsId}`;
+            lines.push(
+              `insert into derive_v2_expected (kind, case_id, expected) values ('combo', ${sqlLit(caseId)}, ${sqlJson({ core: snap.core, sec: snap.sec, hp: snap.hp, energy: snap.energy, tempo: snap.tempo })}::jsonb);`,
+            );
+            combo += 1;
+          }
+        }
+      }
+    }
+  }
+
+  lines.push('');
+  lines.push(`-- combo_count=${combo} (expect 3024 = 1512×2)`);
+  lines.push(`select ${combo} as derive_v2_combo_count;`);
+  lines.push('');
+
+  const body = lines.join('\n') + '\n';
+  const hash = createHash('sha256').update(body).digest('hex');
+  return `-- sha256:${hash}\n${body}`;
+}
+
+const check = process.argv.includes('--check');
+const sql = buildSql();
+
+if (check) {
+  let existing = '';
+  try {
+    existing = readFileSync(OUT, 'utf8');
+  } catch {
+    console.error('FIXURE MISSING:', OUT);
+    process.exit(1);
+  }
+  if (existing !== sql) {
+    console.error('FIXURE STALE: run node scripts/gen-derive-v2-fixture.mjs');
+    process.exit(1);
+  }
+  console.log('derive-v2 fixture OK');
+  process.exit(0);
+}
+
+mkdirSync(dirname(OUT), { recursive: true });
+writeFileSync(OUT, sql);
+console.log('wrote', OUT, `(${sql.length} bytes)`);

@@ -9,11 +9,18 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import type { CoreKey, SecKey } from '@botore/domain';
+import { NoStatChangeLabel, StatChip } from '../attributes/StatChip';
 import { garageTag } from './tokens';
 import { paintSwatchSource, weaponGlyphSource, type WeaponGlyphId } from './assets';
 import { SelectionCheck } from './SelectionCheck';
 import { SnapCarousel } from './snap/SnapCarousel';
 import { CUSTOMISE_CAROUSEL } from './snap/snapMetrics';
+
+export type PartPickerStatChip = {
+  readonly id: CoreKey | SecKey;
+  readonly delta: number;
+};
 
 export type PartPickerCard = {
   readonly id: string;
@@ -33,6 +40,10 @@ export type PartPickerCard = {
    * omit this and keep the selection check. Capture-only / future shop.
    */
   readonly priceNode?: React.ReactNode;
+  /** UX-2: up to 3 ranked chips; remaining as +n more. */
+  readonly statChips?: readonly PartPickerStatChip[];
+  readonly statChipsMore?: number;
+  readonly noStatChange?: boolean;
 };
 
 export type PartPickerStripProps = {
@@ -162,13 +173,38 @@ export function PartPickerStrip({
                 />
               )}
             </View>
-            <Text
-              style={[styles.name, locked ? styles.nameLocked : null]}
-              numberOfLines={1}
-              allowFontScaling
-            >
-              {card.label}
-            </Text>
+            {/* D1: name + chips reserved below art so nothing clips at 390×844. */}
+            <View style={styles.meta}>
+              <Text
+                style={[styles.name, locked ? styles.nameLocked : null]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                allowFontScaling={false}
+              >
+                {card.label}
+              </Text>
+              {card.noStatChange ? (
+                <NoStatChangeLabel testID={`part-card-no-stat-${card.id}`} />
+              ) : card.statChips && card.statChips.length > 0 ? (
+                <View style={styles.chipStack} testID={`part-card-chips-${card.id}`}>
+                  {card.statChips.slice(0, 3).map((chip) => (
+                    <StatChip
+                      key={chip.id}
+                      id={chip.id}
+                      delta={chip.delta}
+                      variant="card"
+                      testID={`part-card-chip-${card.id}-${chip.id}`}
+                    />
+                  ))}
+                  {typeof card.statChipsMore === 'number' && card.statChipsMore > 0 ? (
+                    <Text style={styles.moreChips} allowFontScaling={false}>
+                      +{card.statChipsMore} more
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
             {/* Owned tiles keep the check and drop the price (spec). */}
             {!priced ? <SelectionCheck selected={selected} style={styles.check} /> : null}
           </Pressable>
@@ -195,14 +231,35 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     backgroundColor: garageTag.white,
     alignItems: 'center',
-    paddingTop: 6,
-    paddingBottom: 8,
-    paddingHorizontal: 6,
+    paddingTop: 4,
+    paddingBottom: 6,
+    paddingHorizontal: 5,
+    overflow: 'hidden',
     shadowColor: garageTag.graphite,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 1,
     shadowRadius: 0,
     elevation: 3,
+  },
+  meta: {
+    width: '100%',
+    flexGrow: 1,
+    flexShrink: 0,
+    justifyContent: 'flex-start',
+    alignItems: 'stretch',
+    gap: 2,
+    paddingTop: 2,
+  },
+  chipStack: {
+    width: '100%',
+    gap: 1,
+    alignItems: 'stretch',
+  },
+  moreChips: {
+    fontWeight: '700',
+    fontSize: 8,
+    lineHeight: 10,
+    color: garageTag.steel,
   },
   cardSelected: {
     backgroundColor: garageTag.mustard,
@@ -221,36 +278,37 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   art: {
-    height: 98,
+    height: 68,
     width: '100%',
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   glyph: {
-    width: 72,
-    height: 72,
+    width: 52,
+    height: 52,
     transform: [{ rotate: '35deg' }],
   },
   swatchImage: {
-    width: 72,
-    height: 72,
+    width: 52,
+    height: 52,
   },
   shapeImage: {
-    width: 84,
-    height: 84,
+    width: 58,
+    height: 58,
   },
   paintChip: {
-    width: 56,
-    height: 56,
+    width: 44,
+    height: 44,
     borderRadius: 8,
     borderWidth: 2.5,
     borderColor: garageTag.graphite,
   },
   ghost: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 2.5,
     borderStyle: 'dashed',
     borderColor: garageTag.steel,
@@ -260,13 +318,16 @@ const styles = StyleSheet.create({
   ghostMark: {
     color: garageTag.steel,
     fontWeight: '900',
-    fontSize: 26,
+    fontSize: 22,
   },
   name: {
-    fontSize: 13,
+    width: '100%',
+    fontSize: 11,
+    lineHeight: 13,
     fontWeight: '800',
-    letterSpacing: 0.8,
+    letterSpacing: 0.4,
     textTransform: 'uppercase',
+    textAlign: 'center',
     color: garageTag.graphite,
   },
   nameLocked: {

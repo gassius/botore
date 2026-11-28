@@ -48,6 +48,24 @@ export interface BotLoadout {
   readonly legs: string;
 }
 
+/** Optional combat-v2 stat lean on a catalogue part (lowercase keys). */
+export interface CatalogueStatProfile {
+  readonly core?: Partial<{
+    readonly str: number;
+    readonly spd: number;
+    readonly agi: number;
+    readonly sta: number;
+  }>;
+  readonly sec?: Partial<{
+    readonly qa: number;
+    readonly ha: number;
+    readonly ap: number;
+    readonly bd: number;
+    readonly dd: number;
+    readonly rd: number;
+  }>;
+}
+
 /** Catalogue part row (subset shared with clients). */
 export interface CataloguePart {
   readonly partId: string;
@@ -59,6 +77,8 @@ export interface CataloguePart {
   readonly compatibility: Readonly<Record<string, unknown>>;
   readonly mediaKey: string;
   readonly isActive: boolean;
+  /** Optional combat-v2 profile; absent on v1-only fixtures. */
+  readonly statProfile?: CatalogueStatProfile;
 }
 
 export type LoadoutValidationErrorCode =

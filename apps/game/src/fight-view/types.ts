@@ -21,7 +21,10 @@ export const FIGHT_VIEW_ARENA_HEIGHT_RATIO = 0.75;
  * HUD chrome height below the safe-area inset (pads + name + owner + HP).
  * Rewatch Back sits just under this strip so it never covers near-side name/HP.
  */
+/** v1 HUD height below the safe-area inset. */
 export const FIGHT_VIEW_HUD_BELOW_INSET = 97;
+/** UX-4 v2 HUD (+16 for energy bar + status lane). Use only for combat-v2 replays. */
+export const FIGHT_VIEW_HUD_BELOW_INSET_V2 = 113;
 
 /**
  * Fixed bottom band height (96 px call-out plate + pads). Must stay constant

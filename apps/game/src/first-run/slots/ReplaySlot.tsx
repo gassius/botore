@@ -23,6 +23,7 @@ import {
   FightViewHud,
   FightViewMuteControl,
   FIGHT_VIEW_HUD_BELOW_INSET,
+  FIGHT_VIEW_HUD_BELOW_INSET_V2,
   FIGHT_VIEW_KO_HOLD_MS,
   FIGHT_VIEW_REWATCH_FAST_SPEED,
   initialCalloutQueueState,
@@ -54,6 +55,7 @@ import type { AnimationCommand } from '../../replay-playback';
 import type { ReplayPresentationState } from '../../replay/playbackState';
 import type { PlaybackUiState } from '../../replay/playbackControl';
 import { isDesignCaptureEnabled, isLiveFightCaptureEnabled } from '../../design-capture';
+import { peekCaptureIntent } from '../../design-capture/captureIntentState';
 import { resolveFirstRunConfirmedResult } from '../../replay/resolveSessionResult';
 import { useGarageSession } from '../../garage/LoadoutSessionContext';
 import { readSupabasePublicConfig } from '../../garage/auth/supabasePublicConfig';
@@ -348,28 +350,45 @@ export function ReplaySlot(): React.ReactElement {
     fighters,
   });
   const farName = fighterDisplayName(fighters[1]?.characterId, fighters);
+  // Design-capture `home=hud-v2`: force combat-v2 HUD chrome + fixture energy.
+  // Real combat-v2 replays reserve the inset but do not invent energy/TIRED/SHAKEN
+  // until ENG-5 feeds event fields.
+  const forceHudV2 = isDesignCaptureEnabled() && peekCaptureIntent().homeScenario === 'hud-v2';
+  const showCombatV2Hud = forceHudV2 || confirmed.replay.rulesVersion === 'combat-v2';
+  const hudBelowInset = showCombatV2Hud
+    ? FIGHT_VIEW_HUD_BELOW_INSET_V2
+    : FIGHT_VIEW_HUD_BELOW_INSET;
+  const captureHudFixture = forceHudV2
+    ? {
+        near: { energy: 18, maxEnergy: 100, tired: true, shaken: 1 },
+        far: { energy: 72, maxEnergy: 100, tired: false, shaken: 0 },
+      }
+    : null;
 
   const arenaOverlay = (
     <>
       {!showResultOverlay ? (
         <FightViewHud
           topInset={topInset}
+          combatV2={showCombatV2Hud}
           near={{
             botName: nearName,
             ownerLabel: 'You',
             hp: hp.near,
             fillColor: garageTag.oxide,
+            ...(captureHudFixture ? captureHudFixture.near : {}),
           }}
           far={{
             botName: farName,
             hp: hp.far,
             fillColor: garageTag.petrol,
+            ...(captureHudFixture ? captureHudFixture.far : {}),
           }}
         />
       ) : null}
       {isRewatch && !showResultOverlay ? (
         <View
-          style={[styles.backWrap, { top: topInset + FIGHT_VIEW_HUD_BELOW_INSET + 4 }]}
+          style={[styles.backWrap, { top: topInset + hudBelowInset + 4 }]}
           testID="fight-view-back-wrap"
         >
           <GlyphButton
@@ -395,7 +414,7 @@ export function ReplaySlot(): React.ReactElement {
       ) : null}
       {!showResultOverlay ? (
         <ArenaLocationTag
-          top={topInset + FIGHT_VIEW_HUD_BELOW_INSET + 6}
+          top={topInset + hudBelowInset + 6}
           left={arenaLocationTagLeft(isRewatch)}
         />
       ) : null}

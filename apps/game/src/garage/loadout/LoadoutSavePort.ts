@@ -2,15 +2,38 @@ import type {
   CreateOwnedBotInput,
   CreateOwnedBotResult,
   FetchCurrentLoadoutResult,
+  FreePointsPayload,
   ListOwnedBotsResult,
   OwnedCharacterResult,
   RenameCharacterInput,
   RenameCharacterResult,
+  RetuneOwnedBotInput,
+  RetuneOwnedBotResult,
   SaveLoadoutInput,
   SaveLoadoutResult,
   SelectActiveBotResult,
   SuggestBotNameResult,
 } from './loadoutTypes';
+
+export type FighterAttributesResult =
+  | {
+      readonly ok: true;
+      readonly characterId: string;
+      readonly core: FreePointsPayload;
+      readonly sec: {
+        readonly qa: number;
+        readonly ha: number;
+        readonly ap: number;
+        readonly bd: number;
+        readonly dd: number;
+        readonly rd: number;
+      };
+      readonly hp: number;
+      readonly energy: number;
+      /** Server combat_rules_config flag — ToTT / chips only when combat-v2. */
+      readonly fightRulesVersion: string;
+    }
+  | { readonly ok: false; readonly code: string; readonly message: string };
 
 /**
  * Server-confirmed loadout + nameplate + E4 multi-bot persistence.
@@ -40,4 +63,11 @@ export interface LoadoutSavePort {
     characterId: string;
     accessToken: string;
   }): Promise<SelectActiveBotResult>;
+  /** ENG-3/4 — one-shot retune of free points. */
+  retuneOwnedBot(input: RetuneOwnedBotInput): Promise<RetuneOwnedBotResult>;
+  /** ENG-3/4 — Tale of the Tape attributes for own bot or listed opponent. */
+  getFighterAttributes(input: {
+    characterId: string;
+    accessToken: string;
+  }): Promise<FighterAttributesResult>;
 }

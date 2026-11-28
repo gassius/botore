@@ -174,4 +174,205 @@ export function verifyReplay(replay) {
         ]);
     }
 }
+// ---------------------------------------------------------------------------
+// combat-v2 validation + checksums (additive; v1 paths unchanged)
+// ---------------------------------------------------------------------------
+function validateFighterV2(v, issues, idx) {
+    if (!isRecord(v)) {
+        issues.push(`fighters[${idx}] not an object`);
+        return;
+    }
+    for (const key of [
+        'characterId',
+        'displayName',
+        'rulesVersion',
+        'core',
+        'sec',
+        'hp',
+        'energy',
+        'tempo',
+        'weaponKind',
+    ]) {
+        if (!(key in v))
+            issues.push(`fighters[${idx}].${key} missing`);
+    }
+    if (typeof v['characterId'] !== 'string')
+        issues.push(`fighters[${idx}].characterId not string`);
+    if (typeof v['displayName'] !== 'string')
+        issues.push(`fighters[${idx}].displayName not string`);
+    if (v['rulesVersion'] !== 'combat-v2') {
+        issues.push(`fighters[${idx}].rulesVersion must be combat-v2`);
+    }
+    if (typeof v['weaponKind'] !== 'string')
+        issues.push(`fighters[${idx}].weaponKind not string`);
+    for (const key of ['hp', 'energy', 'tempo']) {
+        if (key in v && !Number.isInteger(v[key]))
+            issues.push(`fighters[${idx}].${key} not integer`);
+    }
+    if (isRecord(v['core'])) {
+        for (const key of ['str', 'spd', 'agi', 'sta']) {
+            if (!Number.isInteger(v['core'][key])) {
+                issues.push(`fighters[${idx}].core.${key} not integer`);
+            }
+        }
+    }
+    else if ('core' in v) {
+        issues.push(`fighters[${idx}].core not an object`);
+    }
+    if (isRecord(v['sec'])) {
+        for (const key of ['qa', 'ha', 'ap', 'bd', 'dd', 'rd']) {
+            if (!Number.isInteger(v['sec'][key])) {
+                issues.push(`fighters[${idx}].sec.${key} not integer`);
+            }
+        }
+    }
+    else if ('sec' in v) {
+        issues.push(`fighters[${idx}].sec not an object`);
+    }
+}
+const EVENT_TYPES_V2 = new Set([
+    'battle_started',
+    'turn_started',
+    'attack_selected',
+    'avoided',
+    'damage_applied',
+    'status_changed',
+    'character_defeated',
+    'battle_ended',
+]);
+/**
+ * Structural validation for a combat-v2 replay envelope.
+ * Requires rulesVersion === 'combat-v2' and v2 event shapes.
+ */
+export function validateReplayV2(raw) {
+    const issues = [];
+    if (!isRecord(raw))
+        fail(['replay is not an object']);
+    const r = raw;
+    if (r['replayVersion'] !== REPLAY_VERSION) {
+        issues.push(`replayVersion must be ${REPLAY_VERSION}`);
+    }
+    if (r['rulesVersion'] !== 'combat-v2') {
+        issues.push("rulesVersion must be 'combat-v2'");
+    }
+    if (typeof r['battleId'] !== 'string' || r['battleId'].length === 0) {
+        issues.push('battleId missing');
+    }
+    if (typeof r['seed'] !== 'string' || !/^[0-9a-f]{16,128}$/.test(r['seed'])) {
+        issues.push('seed malformed');
+    }
+    if (typeof r['inputHash'] !== 'string' || !/^[0-9a-f]{64}$/.test(r['inputHash'])) {
+        issues.push('inputHash malformed');
+    }
+    if (!Array.isArray(r['fighters']) || r['fighters'].length !== 2) {
+        issues.push('fighters must be exactly two entries');
+    }
+    else {
+        r['fighters'].forEach((f, i) => validateFighterV2(f, issues, i));
+    }
+    const events = r['events'];
+    if (!Array.isArray(events) || events.length === 0) {
+        issues.push('events must be a non-empty array');
+    }
+    else {
+        let prevSeq = -1;
+        for (let i = 0; i < events.length; i++) {
+            const ev = events[i];
+            if (!isRecord(ev) || typeof ev['type'] !== 'string' || !EVENT_TYPES_V2.has(ev['type'])) {
+                issues.push(`events[${i}] unknown type`);
+                continue;
+            }
+            const seq = ev['seq'];
+            if (!Number.isInteger(seq) || seq <= prevSeq) {
+                issues.push(`events[${i}].seq not monotonic`);
+            }
+            else {
+                prevSeq = seq;
+            }
+            if (ev['type'] === 'battle_started') {
+                if (ev['rulesVersion'] !== 'combat-v2') {
+                    issues.push(`events[${i}].battle_started.rulesVersion must be combat-v2`);
+                }
+                if (!Number.isInteger(ev['attackerMaxEnergy'])) {
+                    issues.push(`events[${i}].battle_started.attackerMaxEnergy not integer`);
+                }
+                if (!Number.isInteger(ev['defenderMaxEnergy'])) {
+                    issues.push(`events[${i}].battle_started.defenderMaxEnergy not integer`);
+                }
+            }
+            if (ev['type'] === 'turn_started' && !Number.isInteger(ev['time'])) {
+                issues.push(`events[${i}].turn_started.time not integer`);
+            }
+            if (ev['type'] === 'attack_selected') {
+                if (ev['attack'] !== 'quick' && ev['attack'] !== 'hard') {
+                    issues.push(`events[${i}].attack_selected.attack invalid`);
+                }
+                if (!Number.isInteger(ev['energyAfter'])) {
+                    issues.push(`events[${i}].attack_selected.energyAfter not integer`);
+                }
+                if (!Number.isInteger(ev['shakenAfter'])) {
+                    issues.push(`events[${i}].attack_selected.shakenAfter not integer`);
+                }
+            }
+            if (ev['type'] === 'avoided' && ev['by'] !== 'dodge' && ev['by'] !== 'reflex') {
+                issues.push(`events[${i}].avoided.by invalid`);
+            }
+            if (ev['type'] === 'damage_applied') {
+                if (!Number.isInteger(ev['amount'])) {
+                    issues.push(`events[${i}].damage_applied.amount not integer`);
+                }
+                if (typeof ev['crit'] !== 'boolean') {
+                    issues.push(`events[${i}].damage_applied.crit not boolean`);
+                }
+                if (typeof ev['blocked'] !== 'boolean') {
+                    issues.push(`events[${i}].damage_applied.blocked not boolean`);
+                }
+                if (!Number.isInteger(ev['energyAfter'])) {
+                    issues.push(`events[${i}].damage_applied.energyAfter not integer`);
+                }
+                if (!Number.isInteger(ev['shakenAfter'])) {
+                    issues.push(`events[${i}].damage_applied.shakenAfter not integer`);
+                }
+            }
+            if (ev['type'] === 'status_changed') {
+                if (ev['status'] !== 'tired' && ev['status'] !== 'shaken') {
+                    issues.push(`events[${i}].status_changed.status invalid`);
+                }
+                if (typeof ev['on'] !== 'boolean') {
+                    issues.push(`events[${i}].status_changed.on not boolean`);
+                }
+            }
+        }
+        const first = events[0];
+        const last = events[events.length - 1];
+        if (first?.['type'] !== 'battle_started') {
+            issues.push('first event must be battle_started');
+        }
+        if (last?.['type'] !== 'battle_ended') {
+            issues.push('last event must be battle_ended');
+        }
+    }
+    if (issues.length > 0)
+        fail(issues);
+    return raw;
+}
+export function computeInputHashV2(fighters) {
+    return toHex(sha256(new TextEncoder().encode(canonicalJson(fighters))));
+}
+export function computeChecksumV2(replay) {
+    return toHex(sha256(new TextEncoder().encode(canonicalJson(replay))));
+}
+export function sealReplayV2(envelope) {
+    return Object.freeze({ ...envelope, checksum: computeChecksumV2(envelope) });
+}
+export function verifyReplayV2(replay) {
+    const { checksum: _ignored, ...rest } = replay;
+    const expected = computeChecksumV2(rest);
+    if (expected !== replay.checksum) {
+        throw new ReplayValidationError('replay checksum mismatch', [
+            `expected ${expected}`,
+            `got ${replay.checksum}`,
+        ]);
+    }
+}
 //# sourceMappingURL=index.js.map

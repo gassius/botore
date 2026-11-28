@@ -81,7 +81,7 @@ export type ReplayResponse = Static<typeof ReplayResponseSchema>;
 export const FightComputeResponseSchema = Type.Object({
   battleId: UuidSchema,
   status: Type.Literal('completed'),
-  rulesVersion: Type.Literal('combat-v1'),
+  rulesVersion: Type.Union([Type.Literal('combat-v1'), Type.Literal('combat-v2')]),
   seed: Type.String({ pattern: '^[0-9a-f]{16,128}$' }),
   outcome: Type.Object({
     winner: Type.Union([IdSchema, Type.Null()]),
@@ -138,6 +138,72 @@ export type PartSlotKindDto = Static<typeof PartSlotKindSchema>;
 
 const ShapePartIdSchema = Type.Optional(Type.Union([IdSchema, Type.Null()]));
 
+// --- Combat-v2 attributes --------------------------------------------------
+
+export const CoreAttributesSchema = Type.Object({
+  str: Type.Integer({ minimum: 0, maximum: 10 }),
+  spd: Type.Integer({ minimum: 0, maximum: 10 }),
+  agi: Type.Integer({ minimum: 0, maximum: 10 }),
+  sta: Type.Integer({ minimum: 0, maximum: 10 }),
+});
+export type CoreAttributesDto = Static<typeof CoreAttributesSchema>;
+
+export const SecondaryAttributesSchema = Type.Object({
+  qa: Type.Integer({ minimum: 0, maximum: 100 }),
+  ha: Type.Integer({ minimum: 0, maximum: 100 }),
+  ap: Type.Integer({ minimum: 0, maximum: 100 }),
+  bd: Type.Integer({ minimum: 0, maximum: 100 }),
+  dd: Type.Integer({ minimum: 0, maximum: 100 }),
+  rd: Type.Integer({ minimum: 0, maximum: 100 }),
+});
+export type SecondaryAttributesDto = Static<typeof SecondaryAttributesSchema>;
+
+/** Quirk contribution per secondary (−3…+3); used for stored quirk validation. */
+export const QuirkAttributesSchema = Type.Object({
+  qa: Type.Integer({ minimum: -3, maximum: 3 }),
+  ha: Type.Integer({ minimum: -3, maximum: 3 }),
+  ap: Type.Integer({ minimum: -3, maximum: 3 }),
+  bd: Type.Integer({ minimum: -3, maximum: 3 }),
+  dd: Type.Integer({ minimum: -3, maximum: 3 }),
+  rd: Type.Integer({ minimum: -3, maximum: 3 }),
+});
+export type QuirkAttributesDto = Static<typeof QuirkAttributesSchema>;
+
+export const StatProfileSchema = Type.Object({
+  core: Type.Optional(
+    Type.Object({
+      str: Type.Optional(Type.Integer()),
+      spd: Type.Optional(Type.Integer()),
+      agi: Type.Optional(Type.Integer()),
+      sta: Type.Optional(Type.Integer()),
+    }),
+  ),
+  sec: Type.Optional(
+    Type.Object({
+      qa: Type.Optional(Type.Integer()),
+      ha: Type.Optional(Type.Integer()),
+      ap: Type.Optional(Type.Integer()),
+      bd: Type.Optional(Type.Integer()),
+      dd: Type.Optional(Type.Integer()),
+      rd: Type.Optional(Type.Integer()),
+    }),
+  ),
+});
+export type StatProfileDto = Static<typeof StatProfileSchema>;
+
+export const FighterSnapshotV2Schema = Type.Object({
+  characterId: IdSchema,
+  displayName: Type.String({ minLength: 1, maxLength: 48 }),
+  rulesVersion: Type.Literal('combat-v2'),
+  core: CoreAttributesSchema,
+  sec: SecondaryAttributesSchema,
+  hp: Type.Integer({ minimum: 1 }),
+  energy: Type.Integer({ minimum: 0 }),
+  tempo: Type.Integer({ minimum: 1 }),
+  weaponKind: Type.Union([Type.Literal('sword'), Type.Literal('axe'), Type.Literal('dagger')]),
+});
+export type FighterSnapshotV2Dto = Static<typeof FighterSnapshotV2Schema>;
+
 export const CataloguePartSchema = Type.Object({
   partId: IdSchema,
   slotKind: PartSlotKindSchema,
@@ -152,6 +218,7 @@ export const CataloguePartSchema = Type.Object({
   soundTags: Type.Array(Type.String({ minLength: 1, maxLength: 64 }), { maxItems: 16 }),
   mediaKey: Type.String({ minLength: 1, maxLength: 256 }),
   isActive: Type.Boolean(),
+  statProfile: Type.Optional(StatProfileSchema),
 });
 export type CataloguePartDto = Static<typeof CataloguePartSchema>;
 

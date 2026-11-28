@@ -8,6 +8,7 @@ const okBody = {
   xpAwarded: 2,
   replayChecksum: 'cd'.repeat(32),
   seed: 'ab'.repeat(32),
+  rulesVersion: 'combat-v1',
   replay: {
     rulesVersion: 'combat-v1',
     events: [{ type: 'battle_started' }],
@@ -55,5 +56,17 @@ describe('classifyCombatSmokeResponse', () => {
       classifyCombatSmokeResponse(200, { ...okBody, persistence: 'repeated', xpAwarded: 1 }),
       { action: 'ok' },
     );
+  });
+
+  it('accepts combat-v2 when expectedRulesVersion is set', () => {
+    const v2 = {
+      ...okBody,
+      rulesVersion: 'combat-v2',
+      replay: { ...okBody.replay, rulesVersion: 'combat-v2' },
+    };
+    assert.deepEqual(classifyCombatSmokeResponse(200, v2, { expectedRulesVersion: 'combat-v2' }), {
+      action: 'ok',
+    });
+    assert.equal(classifyCombatSmokeResponse(200, v2).action, 'fail');
   });
 });

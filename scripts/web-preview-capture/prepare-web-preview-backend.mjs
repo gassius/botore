@@ -182,10 +182,26 @@ function ensurePreviewCoinBalance() {
   `);
 }
 
+/**
+ * ENG-4: mark the one-shot Retune prompt done for fixture bots so Stable
+ * capture is not covered by retune-prompt-card. Separate Stable:retune
+ * stills force the prompt via home=retune.
+ */
+function markRetuneDoneForFixtureBots() {
+  psql(`
+    update public.characters
+       set retune_available = false
+     where account_id = '${DEV_ACCOUNT_ID}'::uuid
+        or character_id like 'player-%'
+        or character_id like 'npc-%';
+  `);
+}
+
 async function main() {
   const { anon } = loadSupabaseKeys();
   repairCaptureAuthFixture();
   ensurePreviewCoinBalance();
+  markRetuneDoneForFixtureBots();
   await passwordGrant(anon);
   console.log(`prepare-web-preview-backend: OK email=${CAPTURE_EMAIL} supabase=${SUPABASE_URL}`);
   // Emit for workflow env steps (anon already known via supabase status).

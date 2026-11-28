@@ -41,7 +41,22 @@ import { useFightSession } from '../FightSessionContext';
 import { FightsRemainingPanel } from '../quota/FightsRemainingPanel';
 import type { FightQuotaSummary } from '../quota/fightQuotaTypes';
 import { useDesignCaptureFightQuota } from '../quota/useDesignCaptureFightQuota';
+import {
+  CoreStrip,
+  SecondaryComparePanel,
+  previewFighterV2,
+  DEFAULT_FREE_POINTS,
+} from '../../attributes';
+import type { CoreAttributes, SecondaryAttributes } from '@botore/domain';
 import { buildTapeRows, designCaptureTapeStats, formatTapeRecord } from '../taleOfTheTape';
+
+type FighterAttrSnap = {
+  readonly core: CoreAttributes;
+  readonly sec: SecondaryAttributes;
+  readonly hp: number;
+  readonly energy: number;
+  readonly fightRulesVersion: string;
+};
 
 function capturePoseMode(): DesignCapturePoseCompare | null {
   if (!isDesignCaptureEnabled()) return null;
@@ -99,7 +114,9 @@ export function ConfirmFightScreen(props: {
   onBack: () => void;
   onFightStarted: () => void;
 }): React.ReactElement {
-  const { loadout, session, canProgress, signOut } = useGarageSession();
+  const { loadout, session, canProgress, signOut, getFighterAttributes } = useGarageSession();
+  const [youAttrs, setYouAttrs] = useState<FighterAttrSnap | null>(null);
+  const [themAttrs, setThemAttrs] = useState<FighterAttrSnap | null>(null);
   const { muted, musicEnabled, effectsEnabled } = useFirstRun();
   const uiAudio = useTrialUiAudio({ muted, musicEnabled, effectsEnabled });
   const forced = useForcedSessionFailure();
@@ -210,6 +227,88 @@ export function ConfirmFightScreen(props: {
       opponentPaintLabel: opponentPresentation.paintLabel,
     });
   }, [confirmed, selected, opponentPresentation]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadAttributes() {
+      if (!confirmed || !selected) {
+        setYouAttrs(null);
+        setThemAttrs(null);
+        return;
+      }
+      // Design-capture: deterministic Balanced+sword vs Evader+spear (UX-1 §5).
+      // Capture fixture forces fightRulesVersion=combat-v2 so ToTT stills render
+      // while the live flag stays combat-v1.
+      if (isDesignCaptureEnabled()) {
+        const you = previewFighterV2({
+          characterId: 'capture-you',
+          free: { ...DEFAULT_FREE_POINTS },
+          equipment: {
+            weapon: confirmed.weapon,
+            arms: confirmed.arms ?? 'arms-stock',
+          },
+        });
+        const them = previewFighterV2({
+          characterId: 'capture-them',
+          free: { str: 0, spd: 1, agi: 5, sta: 0 },
+          equipment: {
+            weapon: selected.loadout.weapon,
+            arms: selected.loadout.arms ?? 'arms-stock',
+          },
+        });
+        if (!cancelled) {
+          setYouAttrs({
+            core: you.core,
+            sec: you.sec,
+            hp: you.hp,
+            energy: you.energy,
+            fightRulesVersion: 'combat-v2',
+          });
+          setThemAttrs({
+            core: them.core,
+            sec: them.sec,
+            hp: them.hp,
+            energy: them.energy,
+            fightRulesVersion: 'combat-v2',
+          });
+        }
+        return;
+      }
+      const [youRes, themRes] = await Promise.all([
+        loadout.characterId
+          ? getFighterAttributes(loadout.characterId)
+          : Promise.resolve({ ok: false as const, code: 'missing', message: 'no character' }),
+        getFighterAttributes(selected.characterId),
+      ]);
+      if (cancelled) return;
+      setYouAttrs(
+        youRes.ok
+          ? {
+              core: youRes.core,
+              sec: youRes.sec,
+              hp: youRes.hp,
+              energy: youRes.energy,
+              fightRulesVersion: youRes.fightRulesVersion,
+            }
+          : null,
+      );
+      setThemAttrs(
+        themRes.ok
+          ? {
+              core: themRes.core,
+              sec: themRes.sec,
+              hp: themRes.hp,
+              energy: themRes.energy,
+              fightRulesVersion: themRes.fightRulesVersion,
+            }
+          : null,
+      );
+    }
+    void loadAttributes();
+    return () => {
+      cancelled = true;
+    };
+  }, [confirmed, selected, getFighterAttributes, loadout.characterId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -437,13 +536,12 @@ export function ConfirmFightScreen(props: {
 
         <View style={styles.bandRule} />
 
-        {/* PRR B1: bounded scroll under the fixed 410pt band; footer stays pinned. */}
-        <ScrollView
-          style={styles.midScroll}
-          contentContainerStyle={styles.midScrollContent}
-          keyboardShouldPersistTaps="handled"
-          testID="confirm-mid-scroll"
-        >
+        {/*
+          UX-1 / AD 6100449227: six secondaries + CORE + fights + START must fit
+          at 390×844 with no scroll. Keep nameplates/tape/attrs/CORE flex-shrink 0
+          above the footer; banners may scroll in leftover space only.
+        */}
+        <View style={styles.midColumn} testID="confirm-mid-scroll">
           {!confirmed || !canProgress ? (
             <View style={styles.bannerPad}>
               <StatusErrorBanner
@@ -499,69 +597,105 @@ export function ConfirmFightScreen(props: {
                   </View>
                 ))}
               </View>
+
+              {youAttrs &&
+              themAttrs &&
+              youAttrs.fightRulesVersion === 'combat-v2' &&
+              themAttrs.fightRulesVersion === 'combat-v2' ? (
+                <View style={styles.attrBlock} testID="confirm-attr-block">
+                  <SecondaryComparePanel you={youAttrs.sec} them={themAttrs.sec} />
+                </View>
+              ) : null}
             </View>
           )}
 
-          {recoverable && (allowances === null || allowances < 1) ? (
-            <View style={styles.bannerPad}>
-              <StatusErrorBanner
-                title="Recover previous fight"
-                detail="A fight may already be committed for this opponent. Start/Retry reuses the same idempotency key — it will not spend another slot."
-                testID="confirm-recover-intent"
-              />
-            </View>
-          ) : null}
+          <ScrollView
+            style={styles.bannerScroll}
+            contentContainerStyle={styles.bannerScrollContent}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
+          >
+            {recoverable && (allowances === null || allowances < 1) ? (
+              <View style={styles.bannerPad}>
+                <StatusErrorBanner
+                  title="Recover previous fight"
+                  detail="A fight may already be committed for this opponent. Start/Retry reuses the same idempotency key — it will not spend another slot."
+                  testID="confirm-recover-intent"
+                />
+              </View>
+            ) : null}
 
-          {failureKind ? (
-            <View style={styles.bannerPad}>
-              <SessionFailureBanner
-                kind={failureKind}
-                {...(submit.status === 'error' ? { detail: submit.message } : {})}
-                testID={`confirm-session-${failureKind}`}
-              />
-            </View>
-          ) : null}
+            {failureKind ? (
+              <View style={styles.bannerPad}>
+                <SessionFailureBanner
+                  kind={failureKind}
+                  {...(submit.status === 'error' ? { detail: submit.message } : {})}
+                  testID={`confirm-session-${failureKind}`}
+                />
+              </View>
+            ) : null}
 
-          {otherError ? (
-            <View style={styles.bannerPad}>
-              <StatusErrorBanner
-                title="Fight request failed"
-                detail={otherError.message}
-                testID="confirm-error"
-              />
-            </View>
-          ) : null}
+            {otherError ? (
+              <View style={styles.bannerPad}>
+                <StatusErrorBanner
+                  title="Fight request failed"
+                  detail={otherError.message}
+                  testID="confirm-error"
+                />
+              </View>
+            ) : null}
 
-          {eligMessage && !allowanceError && !noAllowance ? (
-            <View style={styles.bannerPad}>
-              <StatusErrorBanner
-                title="Not eligible"
-                detail={eligMessage}
-                testID="confirm-eligibility-error"
-              />
-            </View>
-          ) : null}
+            {eligMessage && !allowanceError && !noAllowance ? (
+              <View style={styles.bannerPad}>
+                <StatusErrorBanner
+                  title="Not eligible"
+                  detail={eligMessage}
+                  testID="confirm-eligibility-error"
+                />
+              </View>
+            ) : null}
 
-          {playbackBlocked ? (
-            <View style={styles.bannerPad}>
-              <StatusErrorBanner
-                title="Server fight required"
-                detail={playbackBlocked}
-                testID="confirm-playback-blocked"
-              />
-            </View>
-          ) : null}
+            {playbackBlocked ? (
+              <View style={styles.bannerPad}>
+                <StatusErrorBanner
+                  title="Server fight required"
+                  detail={playbackBlocked}
+                  testID="confirm-playback-blocked"
+                />
+              </View>
+            ) : null}
 
-          {fightKind === 'unavailable' || candidatesKind === 'unavailable' ? (
-            <View style={styles.bannerPad}>
-              <StatusErrorBanner
-                title="Backend required"
-                detail="EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY must be set. DEV fight scaffolds are not used on playable builds."
-                testID="confirm-misconfigured"
-              />
-            </View>
-          ) : null}
-        </ScrollView>
+            {fightKind === 'unavailable' || candidatesKind === 'unavailable' ? (
+              <View style={styles.bannerPad}>
+                <StatusErrorBanner
+                  title="Backend required"
+                  detail="EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY must be set. DEV fight scaffolds are not used on playable builds."
+                  testID="confirm-misconfigured"
+                />
+              </View>
+            ) : null}
+          </ScrollView>
+        </View>
+
+        {/* D2: CORE stays between all six secondaries and FIGHTS REMAINING. */}
+        {youAttrs &&
+        themAttrs &&
+        youAttrs.fightRulesVersion === 'combat-v2' &&
+        themAttrs.fightRulesVersion === 'combat-v2' ? (
+          <View style={styles.corePinned} testID="confirm-core-pinned">
+            <CoreStrip
+              you={youAttrs.core}
+              them={themAttrs.core}
+              youHp={youAttrs.hp}
+              themHp={themAttrs.hp}
+              youEnergy={youAttrs.energy}
+              themEnergy={themAttrs.energy}
+              initiallyOpen={
+                isDesignCaptureEnabled() && peekCaptureIntent().homeScenario === 'core-open'
+              }
+            />
+          </View>
+        ) : null}
 
         <View style={styles.footer}>
           {eligLoading ? (
@@ -723,13 +857,17 @@ const styles = StyleSheet.create({
     width: '100%',
     backgroundColor: garageTag.graphite,
   },
-  midScroll: {
+  midColumn: {
     flex: 1,
+    minHeight: 0,
   },
-  midScrollContent: {
-    gap: 8,
-    paddingBottom: 8,
-    flexGrow: 1,
+  bannerScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  bannerScrollContent: {
+    gap: 6,
+    paddingBottom: 2,
   },
   bannerPad: {
     marginHorizontal: 12,
@@ -737,8 +875,9 @@ const styles = StyleSheet.create({
   belowBand: {
     width: '100%',
     paddingHorizontal: 12,
-    paddingTop: 8,
-    gap: 8,
+    paddingTop: 4,
+    gap: 4,
+    flexShrink: 0,
   },
   namePlates: {
     flexDirection: 'row',
@@ -747,7 +886,7 @@ const styles = StyleSheet.create({
   },
   plate: {
     width: CONFIRM_FACE_OFF.plateWidth,
-    minHeight: CONFIRM_FACE_OFF.plateHeight,
+    minHeight: 40,
     alignSelf: 'flex-start',
   },
   tape: {
@@ -756,21 +895,21 @@ const styles = StyleSheet.create({
     borderColor: garageTag.graphite,
     borderRadius: garageTag.cutCorner,
     backgroundColor: garageTag.white,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    gap: 2,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    gap: 0,
   },
   tapeHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 2,
+    marginBottom: 0,
   },
   tapeHeadYou: {
     flex: 1,
     textAlign: 'left',
     fontWeight: '800',
-    fontSize: 11,
-    letterSpacing: 0.8,
+    fontSize: 10,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: garageTag.steel,
   },
@@ -781,44 +920,60 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'right',
     fontWeight: '800',
-    fontSize: 11,
-    letterSpacing: 0.8,
+    fontSize: 10,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: garageTag.steel,
   },
   tapeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 26,
+    minHeight: 17,
+    height: 17,
   },
   tapeYou: {
     flex: 1,
     textAlign: 'left',
-    fontWeight: '800',
-    fontSize: 14,
+    fontWeight: '700',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
     color: garageTag.graphite,
   },
   tapeLabel: {
     width: 88,
     textAlign: 'center',
-    fontWeight: '800',
-    fontSize: 11,
-    letterSpacing: 0.6,
+    fontWeight: '700',
+    fontSize: 8,
+    letterSpacing: 0.5,
     textTransform: 'uppercase',
     color: garageTag.steel,
   },
   tapeThem: {
     flex: 1,
     textAlign: 'right',
-    fontWeight: '800',
-    fontSize: 14,
+    fontWeight: '700',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
     color: garageTag.graphite,
+  },
+  attrBlock: {
+    width: '100%',
+    gap: 0,
+    marginTop: 2,
+    flexShrink: 0,
+  },
+  corePinned: {
+    width: '100%',
+    paddingHorizontal: 12,
+    paddingTop: 2,
+    paddingBottom: 2,
+    flexShrink: 0,
   },
   footer: {
     paddingHorizontal: 12,
-    paddingTop: 8,
-    paddingBottom: 4,
-    gap: 8,
+    paddingTop: 2,
+    paddingBottom: 2,
+    gap: 4,
   },
   eligText: {
     textAlign: 'center',

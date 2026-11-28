@@ -23,11 +23,23 @@ export type ConfirmedLoadoutSnapshot = {
   readonly loadout: GarageLoadout;
 };
 
+export type FreePointsPayload = {
+  readonly str: number;
+  readonly spd: number;
+  readonly agi: number;
+  readonly sta: number;
+};
+
 export type OwnedCharacter = {
   readonly characterId: string;
   readonly displayName: string;
   /** Lanista / Botore display name from profiles (D11 Confirm name plates). */
   readonly botoreName?: string | null;
+  /** ENG-3: latest build rules version (`combat-v1` / `combat-v2`). */
+  readonly rulesVersion?: string | null;
+  /** ENG-3: one-shot retune still available for this bot. */
+  readonly retuneAvailable?: boolean;
+  readonly freePoints?: FreePointsPayload | null;
 };
 
 export type OwnedCharacterResult =
@@ -82,6 +94,8 @@ export type OwnedBotSummary = {
   readonly legs: string | null;
   readonly atlasVersion: string | null;
   readonly isActive: boolean;
+  readonly rulesVersion?: string | null;
+  readonly retuneAvailable?: boolean;
 };
 
 export type ListOwnedBotsResult =
@@ -103,7 +117,25 @@ export type CreateOwnedBotInput = {
   readonly paint: string;
   readonly weapon: string;
   readonly accessToken: string;
+  /** ENG-3 optional free points (null/omit → Balanced 2/1/1/2). */
+  readonly freePoints?: FreePointsPayload;
 };
+
+export type RetuneOwnedBotInput = {
+  readonly characterId: string;
+  readonly accessToken: string;
+  /** null/omit keeps Balanced / current server default. */
+  readonly freePoints?: FreePointsPayload | null;
+};
+
+export type RetuneOwnedBotResult =
+  | {
+      readonly ok: true;
+      readonly characterId: string;
+      readonly freePoints: FreePointsPayload;
+      readonly retuneAvailable: false;
+    }
+  | { readonly ok: false; readonly code: string; readonly message: string };
 
 export type CreateOwnedBotResult =
   | {

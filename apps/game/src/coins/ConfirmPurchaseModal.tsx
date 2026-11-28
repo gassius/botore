@@ -3,6 +3,9 @@
  */
 import React from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
+import type { SecondaryAttributes } from '@botore/domain';
+import { SecondaryBeforeAfter } from '../attributes/CustomiseStatsPanel';
+import { NoStatChangeLabel, StatChip } from '../attributes/StatChip';
 import { GaragePanel } from '../garage-tag/GaragePanel';
 import { PrimaryButton } from '../garage-tag/PrimaryButton';
 import { SecondaryButton } from '../garage-tag/SecondaryButton';
@@ -20,6 +23,13 @@ export type ConfirmPurchaseModalProps = {
   onConfirm: () => void;
   onCancel: () => void;
   testID?: string;
+  /** UX-2: full-name chips for the part (up to 4). */
+  readonly statChips?: readonly { id: string; delta: number }[];
+  /** Paint / cosmetic: no attribute delta (D3). */
+  readonly noStatChange?: boolean;
+  /** UX-2: six secondaries before → after. */
+  readonly secondaryBefore?: SecondaryAttributes;
+  readonly secondaryAfter?: SecondaryAttributes;
 };
 
 export function ConfirmPurchaseModal({
@@ -31,6 +41,10 @@ export function ConfirmPurchaseModal({
   onConfirm,
   onCancel,
   testID = 'confirm-purchase',
+  statChips,
+  noStatChange = false,
+  secondaryBefore,
+  secondaryAfter,
 }: ConfirmPurchaseModalProps): React.ReactElement | null {
   if (!visible) return null;
 
@@ -41,10 +55,17 @@ export function ConfirmPurchaseModal({
     <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
       <View style={styles.dim} testID={`${testID}-dim`}>
         <GaragePanel style={styles.panel} rivets testID={testID}>
+          <Text
+            style={styles.title}
+            allowFontScaling={false}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+            testID={`${testID}-title`}
+          >
+            {coinCopy.confirmTitle}
+          </Text>
           <View style={styles.header}>
-            <Text style={styles.title} allowFontScaling testID={`${testID}-title`}>
-              {coinCopy.confirmTitle}
-            </Text>
             <CoinBalance balance={balance} testID={`${testID}-balance`} />
           </View>
 
@@ -56,6 +77,28 @@ export function ConfirmPurchaseModal({
           </Text>
 
           <CoinPrice price={price} balance={balance} size="modal" testID={`${testID}-price`} />
+
+          {noStatChange ? (
+            <View style={styles.noStat} testID={`${testID}-no-stat`}>
+              <NoStatChangeLabel style={styles.noStatLabel} testID={`${testID}-no-stat-label`} />
+            </View>
+          ) : null}
+
+          {!noStatChange && statChips && statChips.length > 0 ? (
+            <View style={styles.chips} testID={`${testID}-chips`}>
+              {statChips.slice(0, 4).map((c) => (
+                <StatChip key={c.id} id={c.id as never} delta={c.delta} variant="modal" />
+              ))}
+            </View>
+          ) : null}
+
+          {!noStatChange && secondaryBefore && secondaryAfter ? (
+            <SecondaryBeforeAfter
+              before={secondaryBefore}
+              after={secondaryAfter}
+              testID={`${testID}-secondaries`}
+            />
+          ) : null}
 
           <Text style={styles.after} allowFontScaling testID={`${testID}-after`}>
             {coinCopy.balanceAfter(after)}
@@ -99,17 +142,27 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     gap: 8,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   title: {
-    flex: 1,
+    width: '100%',
     color: garageTag.graphite,
     fontWeight: '800',
     fontSize: 14,
-    letterSpacing: 1.2,
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  noStat: {
+    marginTop: 12,
+    alignItems: 'center',
+  },
+  noStatLabel: {
+    fontSize: 14,
+    lineHeight: 18,
   },
   itemName: {
     color: garageTag.graphite,
@@ -127,6 +180,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginTop: 14,
     marginBottom: 20,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 12,
   },
   actions: {
     flexDirection: 'row',

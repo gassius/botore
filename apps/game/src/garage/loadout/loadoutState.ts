@@ -10,6 +10,10 @@ export type LoadoutPreviewState = {
   readonly displayName: string | null;
   /** Lanista / Botore name for Confirm face-off plates (profiles.display_name). */
   readonly botoreName: string | null;
+  /** ENG-3: latest build rules version when known. */
+  readonly rulesVersion: string | null;
+  /** ENG-3: one-shot retune still available. */
+  readonly retuneAvailable: boolean;
   readonly confirmedLoadout: GarageLoadout | null;
   readonly pendingLoadout: GarageLoadout | null;
   readonly confirmedVersionId: string | null;
@@ -52,6 +56,8 @@ export function createUnavailableLoadoutState(input?: {
     characterId: null,
     displayName: null,
     botoreName: null,
+    rulesVersion: null,
+    retuneAvailable: false,
     confirmedLoadout: null,
     pendingLoadout: null,
     confirmedVersionId: null,
@@ -69,6 +75,8 @@ export function createLoadoutPreviewState(input: {
   characterId: string;
   displayName: string;
   botoreName?: string | null;
+  rulesVersion?: string | null;
+  retuneAvailable?: boolean;
   confirmedLoadout: GarageLoadout;
   confirmedVersionId?: string | null;
   atlasVersion?: string;
@@ -79,6 +87,8 @@ export function createLoadoutPreviewState(input: {
     characterId: input.characterId,
     displayName: input.displayName,
     botoreName: input.botoreName ?? null,
+    rulesVersion: input.rulesVersion ?? null,
+    retuneAvailable: input.retuneAvailable === true,
     confirmedLoadout: input.confirmedLoadout,
     pendingLoadout: input.confirmedLoadout,
     confirmedVersionId: input.confirmedVersionId ?? null,
@@ -136,6 +146,8 @@ export function markHydrationUnavailable(
     characterId: input.characterId,
     displayName: input.displayName ?? null,
     botoreName: input.botoreName ?? null,
+    rulesVersion: previous.rulesVersion,
+    retuneAvailable: previous.retuneAvailable,
     confirmedLoadout: null,
     pendingLoadout: null,
     confirmedVersionId: null,

@@ -20,7 +20,8 @@ import {
 describe('E6 snap metrics (A6 TILES-SPEC / D5 / D7 / D8)', () => {
   it('documents Customise 105×128 tiles, snap 116, clip 337', () => {
     expect(CUSTOMISE_CAROUSEL.tileWidth).toBe(105);
-    expect(CUSTOMISE_CAROUSEL.tileHeight).toBe(128);
+    // UX-2 taller cards for stat chips (was 128).
+    expect(CUSTOMISE_CAROUSEL.tileHeight).toBe(168);
     expect(CUSTOMISE_CAROUSEL.gap).toBe(11);
     expect(customiseCarouselSnapInterval()).toBe(116);
     expect(CUSTOMISE_CAROUSEL.viewportClip).toBe(337);

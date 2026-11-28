@@ -36,7 +36,7 @@ describe('tale of the tape (D9)', () => {
       weaponLabel: (id) => id.replace('weapon-', ''),
       paintLabel: (id) => id.replace('paint-', ''),
     });
-    expect(rows.map((r) => r.label)).toEqual(['Record', 'Win streak', 'Level', 'Weapon', 'Paint']);
+    expect(rows.map((r) => r.label)).toEqual(['Record', 'Win streak', 'Level', 'Weapon']);
     expect(rows.some((r) => /mock/i.test(r.label) || /mock/i.test(r.you))).toBe(false);
   });
 
@@ -49,6 +49,7 @@ describe('tale of the tape (D9)', () => {
       weaponLabel: (id) => id,
       paintLabel: (id) => id,
     });
-    expect(rows.map((r) => r.label)).toEqual(['Weapon', 'Paint']);
+    // UX-1: Paint dropped so secondaries + CORE fit without scroll.
+    expect(rows.map((r) => r.label)).toEqual(['Weapon']);
   });
 });

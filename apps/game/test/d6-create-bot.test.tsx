@@ -214,14 +214,17 @@ describe('D6 Create Bot view', () => {
     expect(screen).not.toContain('NAME_MAX = 12');
     expect(screen).toContain('create-bot-name');
     expect(screen).toContain('create-bot-reroll');
+    expect(screen).toContain('create-bot-next');
     expect(screen).toContain('create-bot-submit');
     expect(screen).toContain('create-bot-helper');
     expect(screen).toContain('create-bot-weapon-strip');
+    expect(screen).toContain('create-bot-build');
     expect(screen).toContain('suggestBotName');
     expect(screen).toContain('createOwnedBot');
     expect(screen).toContain('busy={busy}');
     expect(screen).toContain('createInFlight');
     expect(screen).toContain('accessibilityRole="alert"');
+    expect(screen).toContain('freePoints');
     // Art: preview must stay short enough that the weapon strip sits above Create.
     expect(screen).toMatch(/PREVIEW_HEIGHT = 1[0-6]\d/);
     expect(screen).not.toMatch(/PREVIEW_HEIGHT = 250/);
@@ -251,7 +254,7 @@ describe('D6 Create Bot view', () => {
     expect(screen).toContain('Your Ludus is full');
   });
 
-  it('disables Create for whitespace-only names', async () => {
+  it('disables Next for whitespace-only names', async () => {
     await act(async () => {
       renderer = TestRenderer.create(
         <SafeAreaProvider>
@@ -264,8 +267,14 @@ describe('D6 Create Bot view', () => {
       findByTestId(renderer!, 'create-bot-name').props.onChangeText('   ');
     });
 
-    expect(findByTestId(renderer!, 'create-bot-submit').props.disabled).toBe(true);
+    expect(findByTestId(renderer!, 'create-bot-next').props.disabled).toBe(true);
   });
+
+  async function goToBuildStep() {
+    await act(async () => {
+      findByTestId(renderer!, 'create-bot-next').props.onPress();
+    });
+  }
 
   it('preserves name case and omits textTransform on Create Bot input (Android E13)', async () => {
     await act(async () => {
@@ -328,6 +337,7 @@ describe('D6 Create Bot view', () => {
         </SafeAreaProvider>,
       );
     });
+    await goToBuildStep();
 
     await act(async () => {
       findByTestId(renderer!, 'create-bot-submit').props.onPress();
@@ -356,6 +366,7 @@ describe('D6 Create Bot view', () => {
         </SafeAreaProvider>,
       );
     });
+    await goToBuildStep();
 
     await act(async () => {
       findByTestId(renderer!, 'create-bot-submit').props.onPress();
@@ -363,6 +374,11 @@ describe('D6 Create Bot view', () => {
     });
 
     expect(createOwnedBot).toHaveBeenCalledTimes(1);
+    expect(createOwnedBot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        freePoints: { str: 2, spd: 1, agi: 1, sta: 2 },
+      }),
+    );
 
     await act(async () => {
       resolveCreate({ ok: true, characterId: 'player-dev-2' });

@@ -8,9 +8,12 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import {
   FROZEN_GOLDEN,
+  FROZEN_GOLDEN_V2,
   computeCombatReplay,
+  computeCombatReplayV2,
   handleCombatRequest,
   runFrozenGoldenCombat,
+  runFrozenGoldenCombatV2,
   type CombatDeps,
   type FightContext,
   type PersistFightResult,
@@ -26,6 +29,16 @@ Deno.test('Edge vendored combat-v1 matches frozen golden checksum and events', (
   assertEquals(replay.rulesVersion, 'combat-v1');
 });
 
+Deno.test('Edge vendored combat-v2 matches frozen golden checksum and events', () => {
+  const replay = runFrozenGoldenCombatV2();
+  assertEquals(replay.checksum, FROZEN_GOLDEN_V2.checksum);
+  assertEquals(replay.events.length, FROZEN_GOLDEN_V2.eventCount);
+  assertEquals(replay.outcome, FROZEN_GOLDEN_V2.outcome);
+  assertEquals(replay.events[0]?.type, 'battle_started');
+  assertEquals(replay.events.at(-1)?.type, 'battle_ended');
+  assertEquals(replay.rulesVersion, 'combat-v2');
+});
+
 Deno.test('computeCombatReplay seals via Edge-shipped validate/verify path', () => {
   const replay = runFrozenGoldenCombat();
   const again = computeCombatReplay({
@@ -36,6 +49,18 @@ Deno.test('computeCombatReplay seals via Edge-shipped validate/verify path', () 
   });
   assertEquals(again.checksum, FROZEN_GOLDEN.checksum);
   assertEquals(again.events.length, FROZEN_GOLDEN.eventCount);
+});
+
+Deno.test('computeCombatReplayV2 seals via Edge-shipped validate/verify path', () => {
+  const replay = runFrozenGoldenCombatV2();
+  const again = computeCombatReplayV2({
+    battleId: FROZEN_GOLDEN_V2.battleId,
+    seed: replay.seed,
+    attacker: FROZEN_GOLDEN_V2.attacker,
+    defender: FROZEN_GOLDEN_V2.defender,
+  });
+  assertEquals(again.checksum, FROZEN_GOLDEN_V2.checksum);
+  assertEquals(again.events.length, FROZEN_GOLDEN_V2.eventCount);
 });
 
 function eligibleContext(): FightContext {
@@ -56,6 +81,32 @@ function eligibleContext(): FightContext {
       ...FROZEN_GOLDEN.defender,
       characterId: 'opp-sir-bot',
       displayName: 'Sir Bot',
+      loadoutVersionId: '0b3f7c9e-2222-4333-8444-955566677788',
+      atlasVersion: 'v1',
+    },
+  };
+}
+
+function eligibleContextV2(): FightContext {
+  return {
+    ok: true,
+    code: 'eligible',
+    utcDay: '2026-11-08',
+    allowancesRemaining: 2,
+    rulesVersion: 'combat-v2',
+    attacker: {
+      ...FROZEN_GOLDEN_V2.attacker,
+      characterId: 'player-hero',
+      displayName: 'Hero',
+      weaponPower: 3,
+      loadoutVersionId: '0b3f7c9e-1111-4222-8333-944455566677',
+      atlasVersion: 'v1',
+    },
+    defender: {
+      ...FROZEN_GOLDEN_V2.defender,
+      characterId: 'opp-sir-bot',
+      displayName: 'Sir Bot',
+      weaponPower: 5,
       loadoutVersionId: '0b3f7c9e-2222-4333-8444-955566677788',
       atlasVersion: 'v1',
     },
@@ -385,4 +436,101 @@ Deno.test('handler omits coin fields and still 200 when loadCoinAward fails', as
   assertEquals(body.xpAwarded, 2);
   assertEquals('coinsAwarded' in body, false);
   assertEquals('coinBalance' in body, false);
+});
+
+Deno.test('handler dispatches combat-v2 when context rulesVersion is combat-v2', async () => {
+  let persistedRules: string | undefined;
+  const res = await handleCombatRequest(
+    post({ opponentId: 'opp-sir-bot' }, { 'Idempotency-Key': 'test-key-v2-0001' }),
+    baseDeps({
+      prepareFightContext: async () => eligibleContextV2(),
+      persistFightResult: async (args) => {
+        persistedRules = args.rulesVersion;
+        assertEquals(args.rulesVersion, 'combat-v2');
+        assertEquals((args.replay as { rulesVersion: string }).rulesVersion, 'combat-v2');
+        return okPersist({
+          battleId: args.battleId,
+          replayChecksum: (args.replay as { checksum: string }).checksum,
+        });
+      },
+    }),
+  );
+  assertEquals(res.status, 200);
+  assertEquals(persistedRules, 'combat-v2');
+  const body = await res.json();
+  assertEquals(body.rulesVersion, 'combat-v2');
+  assertEquals(body.replay.rulesVersion, 'combat-v2');
+  assertEquals(typeof body.replay.checksum, 'string');
+  assertEquals(body.replay.checksum.length, 64);
+});
+
+Deno.test('handler falls back to combat-v1 when flag is v2 but fighters are v1', async () => {
+  let persistedRules: string | undefined;
+  const res = await handleCombatRequest(
+    post({ opponentId: 'opp-sir-bot' }, { 'Idempotency-Key': 'test-key-v2-fallback-0001' }),
+    baseDeps({
+      prepareFightContext: async () => ({
+        ...eligibleContext(),
+        rulesVersion: 'combat-v2',
+      }),
+      persistFightResult: async (args) => {
+        persistedRules = args.rulesVersion;
+        assertEquals(args.rulesVersion, 'combat-v1');
+        assertEquals((args.replay as { rulesVersion: string }).rulesVersion, 'combat-v1');
+        return okPersist({
+          battleId: args.battleId,
+          replayChecksum: (args.replay as { checksum: string }).checksum,
+        });
+      },
+    }),
+  );
+  assertEquals(res.status, 200);
+  assertEquals(persistedRules, 'combat-v1');
+  const body = await res.json();
+  assertEquals(body.rulesVersion, 'combat-v1');
+  assertEquals(body.replay.rulesVersion, 'combat-v1');
+});
+
+Deno.test('handler repeated v2 request returns combat-v2 from stored replay', async () => {
+  const originalId = '0b3f7c9e-aaaa-4bbb-8ccc-ddddeeeeff01';
+  const res = await handleCombatRequest(
+    post({ opponentId: 'opp-sir-bot' }, { 'Idempotency-Key': 'retry-key-v2-0001' }),
+    baseDeps({
+      lookupFightByIdempotency: async () => ({
+        ok: true,
+        found: true,
+        battleId: originalId,
+        xpAwarded: 2,
+        replayChecksum: 'd'.repeat(64),
+        winnerId: 'player-hero',
+        reason: 'defeat',
+        seed: 'ef'.repeat(32),
+        utcDay: '2026-11-08',
+        allowancesRemaining: 1,
+        replay: {
+          replayVersion: 1,
+          rulesVersion: 'combat-v2',
+          battleId: originalId,
+          seed: 'ef'.repeat(32),
+          inputHash: 'a'.repeat(64),
+          fighters: [{}, {}],
+          events: [{ type: 'battle_started' }, { type: 'battle_ended' }],
+          outcome: { winner: 'player-hero', loser: 'opp-sir-bot', reason: 'defeat' },
+          checksum: 'd'.repeat(64),
+        },
+        loadoutVersionIds: {
+          attacker: '0b3f7c9e-1111-4222-8333-944455566677',
+          defender: '0b3f7c9e-2222-4333-8444-955566677788',
+        },
+        atlasVersions: { attacker: 'v1', defender: 'v1' },
+      }),
+      prepareFightContext: async () => eligibleContextV2(),
+    }),
+  );
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.repeated, true);
+  assertEquals(body.rulesVersion, 'combat-v2');
+  assertEquals(body.replay.rulesVersion, 'combat-v2');
+  assertEquals(body.battleId, originalId);
 });

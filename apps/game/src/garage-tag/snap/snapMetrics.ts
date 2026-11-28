@@ -9,8 +9,8 @@
 export const CUSTOMISE_CAROUSEL = {
   /** Fixed tile width (pt). */
   tileWidth: 105,
-  /** Tile height (pt). */
-  tileHeight: 128,
+  /** Tile height (pt) — UX-2 taller cards (100×168) for chips; keep width 105. */
+  tileHeight: 168,
   /** Gap between tiles (pt). */
   gap: 11,
   /**

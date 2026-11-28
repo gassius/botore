@@ -39,6 +39,18 @@ export const COIN_PURCHASE_CAPTURE_ROUTES = [
   'Customise:priced',
 ];
 
+/** ENG-4 combat-v2 attribute stills (ToTT / chips / Build / Retune / HUD). */
+export const ENG4_ATTRIBUTE_CAPTURE_ROUTES = [
+  'ConfirmFight',
+  'ConfirmFight:core-open',
+  'Customise:weapon-soon',
+  'Customise:shape-body-boiler',
+  'Customise:confirm-purchase',
+  'CreateBot:build',
+  'Stable:retune',
+  'Replay:hud-v2',
+];
+
 /** Capture tooling / map / design-capture → prove every route on web. */
 const CAPTURE_TOOLING_RE =
   /(^|\/)scripts\/web-preview-capture\/|(^|\/)\.github\/workflows\/web-preview-screenshots\.yml$|(^|\/)apps\/game\/src\/design-capture\//;
@@ -47,7 +59,11 @@ const CAPTURE_TOOLING_RE =
 const RULES = [
   { re: /apps\/game\/src\/result-overlay\//, routes: ['Replay', 'FightResult'] },
   { re: /apps\/game\/src\/result-art\//, routes: ['FightResult'] },
-  { re: /apps\/game\/src\/fight-view\//, routes: ['Replay'] },
+  { re: /apps\/game\/src\/fight-view\//, routes: ['Replay', 'Replay:hud-v2'] },
+  {
+    re: /apps\/game\/src\/attributes\/|apps\/game\/assets\/attr-icons/,
+    routes: [...ENG4_ATTRIBUTE_CAPTURE_ROUTES],
+  },
   { re: /apps\/game\/src\/fight\//, routes: ['Opponents', 'ConfirmFight', 'Replay'] },
   { re: /apps\/game\/src\/ranking\//, routes: ['Ranking'] },
   { re: /apps\/game\/src\/settings\//, routes: ['Settings'] },

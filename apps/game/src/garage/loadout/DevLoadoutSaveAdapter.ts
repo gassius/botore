@@ -15,7 +15,13 @@ import type {
   SaveLoadoutResult,
   SelectActiveBotResult,
   SuggestBotNameResult,
+  RetuneOwnedBotInput,
+  RetuneOwnedBotResult,
+  FreePointsPayload,
 } from './loadoutTypes';
+import type { FighterAttributesResult } from './LoadoutSavePort';
+import { DEFAULT_FREE_POINTS } from '../../attributes/buildPresets';
+import { previewFighterV2 } from '../../attributes/derivePreview';
 import {
   DEFAULT_CONFIRMED_LOADOUT,
   PROOF_ATLAS_VERSION,
@@ -70,6 +76,11 @@ export class DevLoadoutSaveAdapter implements LoadoutSavePort {
   private activeCharacterId = PROOF_CHARACTER_ID;
   private readonly ownedOrder: string[] = [PROOF_CHARACTER_ID];
   private ownedParts = new Set<string>(DEV_STARTER_OWNED_PARTS);
+  /** Fixture bots default retune done (false) so Stable capture is not covered. */
+  private retuneFlags = new Map<string, boolean>([[PROOF_CHARACTER_ID, false]]);
+  private freePointsById = new Map<string, FreePointsPayload>();
+  /** combat_rules_config stand-in for getFighterAttributes.fightRulesVersion. */
+  private fightRulesVersion = 'combat-v1';
   private nameSuggestCursor = 0;
   forceFailNext = false;
   forceFailNextRename = false;
@@ -108,6 +119,9 @@ export class DevLoadoutSaveAdapter implements LoadoutSavePort {
           characterId: id,
           displayName: this.names.get(id) ?? this.extraOwned.displayName,
           botoreName: 'Dev Player',
+          rulesVersion: 'combat-v2',
+          retuneAvailable: this.retuneFlags.get(id) ?? false,
+          freePoints: this.freePointsById.get(id) ?? { ...DEFAULT_FREE_POINTS },
         },
       };
     }
@@ -117,6 +131,9 @@ export class DevLoadoutSaveAdapter implements LoadoutSavePort {
         characterId: this.activeCharacterId,
         displayName: this.names.get(this.activeCharacterId) ?? PROOF_DISPLAY_NAME,
         botoreName: 'Dev Player',
+        rulesVersion: 'combat-v2',
+        retuneAvailable: this.retuneFlags.get(this.activeCharacterId) ?? false,
+        freePoints: this.freePointsById.get(this.activeCharacterId) ?? { ...DEFAULT_FREE_POINTS },
       },
     };
   }
@@ -318,6 +335,9 @@ export class DevLoadoutSaveAdapter implements LoadoutSavePort {
     this.names.set(characterId, name);
     this.ownedOrder.push(characterId);
     this.activeCharacterId = characterId;
+    const free = input.freePoints ?? { ...DEFAULT_FREE_POINTS };
+    this.freePointsById.set(characterId, free);
+    this.retuneFlags.set(characterId, false);
     return {
       ok: true,
       characterId,
@@ -343,5 +363,74 @@ export class DevLoadoutSaveAdapter implements LoadoutSavePort {
       characterId: input.characterId,
       displayName: this.names.get(input.characterId) ?? PROOF_DISPLAY_NAME,
     };
+  }
+
+  async retuneOwnedBot(input: RetuneOwnedBotInput): Promise<RetuneOwnedBotResult> {
+    if (!input.accessToken) {
+      return { ok: false, code: 'unauthenticated', message: 'Missing access token' };
+    }
+    if (!this.ownedOrder.includes(input.characterId)) {
+      return { ok: false, code: 'forbidden', message: 'not your character' };
+    }
+    const available = this.retuneFlags.get(input.characterId) ?? true;
+    if (!available) {
+      return { ok: false, code: 'retune_used', message: 'retune already used' };
+    }
+    const free = input.freePoints ?? { ...DEFAULT_FREE_POINTS };
+    const sum = free.str + free.spd + free.agi + free.sta;
+    if (sum !== 6) {
+      return {
+        ok: false,
+        code: 'free_points_sum',
+        message: `free points must sum to 6, got ${sum}`,
+      };
+    }
+    this.freePointsById.set(input.characterId, free);
+    this.retuneFlags.set(input.characterId, false);
+    return {
+      ok: true,
+      characterId: input.characterId,
+      freePoints: free,
+      retuneAvailable: false,
+    };
+  }
+
+  async getFighterAttributes(input: {
+    characterId: string;
+    accessToken: string;
+  }): Promise<FighterAttributesResult> {
+    if (!input.accessToken) {
+      return { ok: false, code: 'unauthenticated', message: 'Missing access token' };
+    }
+    const free = this.freePointsById.get(input.characterId) ?? { ...DEFAULT_FREE_POINTS };
+    const row = this.store.get(input.characterId);
+    const weapon = row?.loadout.weapon ?? 'weapon-sword';
+    const arms = row?.loadout.arms ?? 'arms-stock';
+    const snap = previewFighterV2({
+      characterId: input.characterId,
+      displayName: this.names.get(input.characterId) ?? 'Bot',
+      free,
+      frame: {
+        head: row?.loadout.head ?? 'head-visor',
+        body: row?.loadout.body ?? 'body-chassis',
+        legs: row?.loadout.legs ?? 'legs-stock',
+      },
+      equipment: { weapon, arms },
+    });
+    return {
+      ok: true,
+      characterId: input.characterId,
+      core: snap.core,
+      sec: snap.sec,
+      hp: snap.hp,
+      energy: snap.energy,
+      // DEV default stays combat-v1 unless a capture fixture flips the flag.
+      fightRulesVersion: this.fightRulesVersion,
+    };
+  }
+
+  /** Test / design-capture: force the combat rules flag returned by getFighterAttributes. */
+  setFightRulesVersion(version: string): void {
+    this.fightRulesVersion = version;
   }
 }

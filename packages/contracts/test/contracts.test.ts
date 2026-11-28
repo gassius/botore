@@ -11,6 +11,11 @@ import {
   BackendHealthSchema,
   CataloguePartSchema,
   AtlasManifestResponseSchema,
+  CoreAttributesSchema,
+  FighterSnapshotV2Schema,
+  QuirkAttributesSchema,
+  SecondaryAttributesSchema,
+  StatProfileSchema,
 } from '../src/index.js';
 
 describe('API contracts', () => {
@@ -239,5 +244,52 @@ describe('API contracts', () => {
     expect(Value.Check(AtlasManifestResponseSchema, ok)).toBe(true);
     expect(Value.Check(AtlasManifestResponseSchema, { ...ok, budgetsFinal: true })).toBe(false);
     expect(Value.Check(AtlasManifestResponseSchema, { ...ok, status: 'draft' })).toBe(false);
+  });
+
+  it('validates combat-v2 FighterSnapshotV2 and related schemas', () => {
+    const snap = {
+      characterId: 'player-hero',
+      displayName: 'Hero',
+      rulesVersion: 'combat-v2' as const,
+      core: { str: 3, spd: 3, agi: 3, sta: 3 },
+      sec: { qa: 50, ha: 44, ap: 32, bd: 44, dd: 32, rd: 44 },
+      hp: 43,
+      energy: 56,
+      tempo: 115,
+      weaponKind: 'sword' as const,
+    };
+    expect(Value.Check(FighterSnapshotV2Schema, snap)).toBe(true);
+    expect(Value.Check(FighterSnapshotV2Schema, { ...snap, rulesVersion: 'combat-v1' })).toBe(
+      false,
+    );
+    expect(Value.Check(CoreAttributesSchema, { ...snap.core, str: 11 })).toBe(false);
+    expect(Value.Check(SecondaryAttributesSchema, { ...snap.sec, qa: 101 })).toBe(false);
+    expect(Value.Check(QuirkAttributesSchema, { qa: 0, ha: -3, ap: 2, bd: 3, dd: 3, rd: 0 })).toBe(
+      true,
+    );
+    expect(Value.Check(QuirkAttributesSchema, { qa: 4, ha: 0, ap: 0, bd: 0, dd: 0, rd: 0 })).toBe(
+      false,
+    );
+    expect(Value.Check(StatProfileSchema, { core: { str: 1 }, sec: { ha: 16 } })).toBe(true);
+  });
+
+  it('CataloguePartSchema accepts parts with and without statProfile', () => {
+    const base = {
+      partId: 'weapon-sword',
+      slotKind: 'weapon' as const,
+      displayName: 'Sword',
+      weaponKind: 'sword' as const,
+      weaponPower: 3,
+      soundTags: ['weapon.sword'],
+      mediaKey: 'parts/weapon-sword',
+      isActive: true,
+    };
+    expect(Value.Check(CataloguePartSchema, base)).toBe(true);
+    expect(
+      Value.Check(CataloguePartSchema, {
+        ...base,
+        statProfile: { sec: { qa: 3, ha: 3 } },
+      }),
+    ).toBe(true);
   });
 });

@@ -72,6 +72,10 @@ const SCENARIO_READY_TEST_IDS = {
   'Customise:confirm-purchase': 'customise-confirm-purchase',
   'Customise:unaffordable': 'customise-unaffordable',
   'Customise:priced': 'customise-price-paint-hazard',
+  'Stable:retune': 'retune-prompt',
+  'CreateBot:build': 'create-bot-build',
+  'Replay:hud-v2': 'fight-view-hud-near-energy',
+  'ConfirmFight:core-open': 'confirm-core-strip-overlay',
 };
 
 /**
@@ -259,6 +263,19 @@ function captureUrlForRoute(base, route, scenario = null) {
   if (route === 'Customise' && scenario) {
     q.set('customise', scenario);
   }
+  if (route === 'Stable' && scenario === 'retune') {
+    q.set('home', 'retune');
+  }
+  if (route === 'CreateBot' && scenario === 'build') {
+    q.set('home', 'build');
+  }
+  if (route === 'Replay' && scenario === 'hud-v2') {
+    q.set('home', 'hud-v2');
+    q.set('result', 'victory');
+  }
+  if (route === 'ConfirmFight' && scenario === 'core-open') {
+    q.set('home', 'core-open');
+  }
   const deepQuery = q.toString() ? `?${q.toString()}` : '';
   const deep = `botore://capture/${route}${deepQuery}`;
   const params = new URLSearchParams({ capture: deep });
@@ -303,9 +320,9 @@ async function assertRouteVisible(page, route, scenario = null) {
       }
       // Ready (or no ready gate): guard banners must be gone.
       await assertNoGuardBanners(page, label);
-      // Confirm-purchase Modal portals outside the route root on web — skip
-      // the center-in-root occlusion check when that scenario is live.
-      if (scenario !== 'confirm-purchase') {
+      // Confirm-purchase Modal / Retune prompt cover the route root center —
+      // skip the occlusion check for those scenarios.
+      if (scenario !== 'confirm-purchase' && scenario !== 'retune' && scenario !== 'core-open') {
         await assertRouteHitAtCenter(page, route);
       }
       return;

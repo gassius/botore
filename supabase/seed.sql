@@ -875,3 +875,25 @@ begin
     end loop;
   end loop;
 end $$;
+
+-- ENG-3: refresh combat-v2 stat_profile (seed inserts omit the column; keep in sync with 0045).
+update public.parts_catalogue set stat_profile = '{"core":{"str":1,"spd":1,"agi":0,"sta":1}}'::jsonb where part_id = 'body-chassis';
+update public.parts_catalogue set stat_profile = '{"core":{"str":1,"spd":0,"agi":0,"sta":2}}'::jsonb where part_id = 'body-boiler';
+update public.parts_catalogue set stat_profile = '{"core":{"str":2,"spd":0,"agi":0,"sta":1}}'::jsonb where part_id = 'body-slab';
+update public.parts_catalogue set stat_profile = '{"core":{"str":0,"spd":1,"agi":1,"sta":0}}'::jsonb where part_id = 'legs-stock';
+update public.parts_catalogue set stat_profile = '{"core":{"str":0,"spd":2,"agi":0,"sta":0}}'::jsonb where part_id = 'legs-piston';
+update public.parts_catalogue set stat_profile = '{"core":{"str":0,"spd":0,"agi":1,"sta":0}}'::jsonb where part_id = 'head-visor';
+update public.parts_catalogue set stat_profile = '{"core":{"str":1,"spd":0,"agi":0,"sta":0}}'::jsonb where part_id = 'head-welder';
+update public.parts_catalogue set stat_profile = '{"core":{"str":0,"spd":1,"agi":0,"sta":0}}'::jsonb where part_id = 'head-can';
+update public.parts_catalogue set stat_profile = '{"sec":{"qa":3,"ha":3}}'::jsonb where part_id = 'weapon-sword';
+update public.parts_catalogue set stat_profile = '{"sec":{"qa":-5,"ha":16,"ap":-7,"rd":-7}}'::jsonb where part_id = 'weapon-axe';
+update public.parts_catalogue set stat_profile = '{"sec":{"ha":10,"ap":-6,"bd":4,"rd":-6}}'::jsonb where part_id = 'weapon-mace';
+update public.parts_catalogue set stat_profile = '{"sec":{"qa":11,"ha":-8,"ap":5,"bd":-4}}'::jsonb where part_id = 'weapon-dagger';
+update public.parts_catalogue set stat_profile = '{"sec":{"qa":-8,"ha":20,"ap":-8,"rd":-8}}'::jsonb where part_id = 'weapon-hammer';
+update public.parts_catalogue set stat_profile = '{"sec":{"qa":2,"ap":10,"dd":-4}}'::jsonb where part_id = 'weapon-spear';
+update public.parts_catalogue set stat_profile = '{"sec":{"ha":-8,"bd":16,"dd":-4}}'::jsonb where part_id = 'weapon-shield';
+update public.parts_catalogue set stat_profile = '{"sec":{}}'::jsonb where part_id = 'arms-stock';
+update public.parts_catalogue set stat_profile = '{"sec":{"qa":-6,"ha":6,"bd":6,"rd":-8}}'::jsonb where part_id = 'arms-heavy';
+
+-- ENG-3: backfill combat-v2 builds for seed characters (migrations run before seed).
+select public.backfill_combat_v2_builds();

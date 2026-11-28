@@ -99,3 +99,8 @@ artifacts/web-preview-captures/
 apps/game/.env
 apps/game/.env.*
 !.env.example
+
+# Python
+__pycache__/
+*.pyc
+*.pyo

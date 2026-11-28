@@ -1,0 +1,231 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`combat v2 — goldens (10 archetypes) > golden: Balanced vs Balanced 1`] = `
+{
+  "checksum": "ef4ca050fe2a373c607fe591ee40ee154be4d0fd42760925edda4c6c1cd01d75",
+  "eventCount": 45,
+  "lastDamage": {
+    "amount": 28,
+    "blocked": false,
+    "crit": true,
+    "energyAfter": 51,
+    "seq": 41,
+    "shakenAfter": 9,
+    "target": "Balanced-a",
+    "targetHpAfter": 0,
+    "type": "damage_applied",
+  },
+  "outcome": {
+    "loser": "Balanced-a",
+    "reason": "defeat",
+    "winner": "brute-b",
+  },
+}
+`;
+
+exports[`combat v2 — goldens (10 archetypes) > golden: Bruiser vs Balanced 1`] = `
+{
+  "checksum": "7ca973004a1279ffa6da195b287fcde5d949aa57a42aeb63904a73d358e601b5",
+  "eventCount": 93,
+  "lastDamage": {
+    "amount": 11,
+    "blocked": false,
+    "crit": false,
+    "energyAfter": 56,
+    "seq": 88,
+    "shakenAfter": 3,
+    "target": "Bruiser-a",
+    "targetHpAfter": 0,
+    "type": "damage_applied",
+  },
+  "outcome": {
+    "loser": "Bruiser-a",
+    "reason": "defeat",
+    "winner": "balanced-b",
+  },
+}
+`;
+
+exports[`combat v2 — goldens (10 archetypes) > golden: Brute vs Balanced 1`] = `
+{
+  "checksum": "8370988e1de150af300c5c5425c5339545214cf888a3529755290249f9807018",
+  "eventCount": 38,
+  "lastDamage": {
+    "amount": 18,
+    "blocked": false,
+    "crit": false,
+    "energyAfter": 46,
+    "seq": 35,
+    "shakenAfter": 12,
+    "target": "balanced-b",
+    "targetHpAfter": 0,
+    "type": "damage_applied",
+  },
+  "outcome": {
+    "loser": "balanced-b",
+    "reason": "defeat",
+    "winner": "Brute-a",
+  },
+}
+`;
+
+exports[`combat v2 — goldens (10 archetypes) > golden: Evader vs Balanced 1`] = `
+{
+  "checksum": "2344e96d3dabcbce676d62861d52c0034ed6b315e128a9ddf49eb7e27ec23afc",
+  "eventCount": 57,
+  "lastDamage": {
+    "amount": 6,
+    "blocked": false,
+    "crit": false,
+    "energyAfter": 31,
+    "seq": 54,
+    "shakenAfter": 7,
+    "target": "balanced-b",
+    "targetHpAfter": 0,
+    "type": "damage_applied",
+  },
+  "outcome": {
+    "loser": "balanced-b",
+    "reason": "defeat",
+    "winner": "Evader-a",
+  },
+}
+`;
+
+exports[`combat v2 — goldens (10 archetypes) > golden: Glass-AGI vs Balanced 1`] = `
+{
+  "checksum": "0257b57010a3ad9b258744e39c931b53ae1e9ee63fbe8dcd0338362426e80607",
+  "eventCount": 74,
+  "lastDamage": {
+    "amount": 10,
+    "blocked": false,
+    "crit": false,
+    "energyAfter": 25,
+    "seq": 71,
+    "shakenAfter": 7,
+    "target": "Glass-AGI-a",
+    "targetHpAfter": 0,
+    "type": "damage_applied",
+  },
+  "outcome": {
+    "loser": "Glass-AGI-a",
+    "reason": "defeat",
+    "winner": "balanced-b",
+  },
+}
+`;
+
+exports[`combat v2 — goldens (10 archetypes) > golden: Glass-SPD vs Balanced 1`] = `
+{
+  "checksum": "06aca0861feb47b31733ebc8a04b1cacb8b83fda807682836879c575129af6ab",
+  "eventCount": 43,
+  "lastDamage": {
+    "amount": 7,
+    "blocked": false,
+    "crit": false,
+    "energyAfter": 35,
+    "seq": 40,
+    "shakenAfter": 8,
+    "target": "balanced-b",
+    "targetHpAfter": 0,
+    "type": "damage_applied",
+  },
+  "outcome": {
+    "loser": "balanced-b",
+    "reason": "defeat",
+    "winner": "Glass-SPD-a",
+  },
+}
+`;
+
+exports[`combat v2 — goldens (10 archetypes) > golden: Glass-STA vs Balanced 1`] = `
+{
+  "checksum": "b2298b2cf5a750753443383cefc2db242810188b2bf18e14776ba721b5c4c009",
+  "eventCount": 108,
+  "lastDamage": {
+    "amount": 5,
+    "blocked": false,
+    "crit": false,
+    "energyAfter": 104,
+    "seq": 105,
+    "shakenAfter": 2,
+    "target": "Glass-STA-a",
+    "targetHpAfter": 0,
+    "type": "damage_applied",
+  },
+  "outcome": {
+    "loser": "Glass-STA-a",
+    "reason": "defeat",
+    "winner": "balanced-b",
+  },
+}
+`;
+
+exports[`combat v2 — goldens (10 archetypes) > golden: Glass-STR vs Balanced 1`] = `
+{
+  "checksum": "fe8de10c86e2aefed147c9f1cc174ca89e60690e7525f9bd9019338ef9752c98",
+  "eventCount": 50,
+  "lastDamage": {
+    "amount": 5,
+    "blocked": false,
+    "crit": false,
+    "energyAfter": 5,
+    "seq": 47,
+    "shakenAfter": 5,
+    "target": "Glass-STR-a",
+    "targetHpAfter": 0,
+    "type": "damage_applied",
+  },
+  "outcome": {
+    "loser": "Glass-STR-a",
+    "reason": "defeat",
+    "winner": "balanced-b",
+  },
+}
+`;
+
+exports[`combat v2 — goldens (10 archetypes) > golden: Striker vs Balanced 1`] = `
+{
+  "checksum": "8c08b5ba94ded96ae08583294d885737a67e38bad028ac7b13dbb1089c67f033",
+  "eventCount": 103,
+  "lastDamage": {
+    "amount": 9,
+    "blocked": false,
+    "crit": false,
+    "energyAfter": 35,
+    "seq": 99,
+    "shakenAfter": 3,
+    "target": "Striker-a",
+    "targetHpAfter": 0,
+    "type": "damage_applied",
+  },
+  "outcome": {
+    "loser": "Striker-a",
+    "reason": "defeat",
+    "winner": "balanced-b",
+  },
+}
+`;
+
+exports[`combat v2 — goldens (10 archetypes) > golden: Tank vs Balanced 1`] = `
+{
+  "checksum": "1161db00dbe5cdd92103f797e4bdf868c96a4cd7e646cfabefa8bea0dc8752cf",
+  "eventCount": 143,
+  "lastDamage": {
+    "amount": 2,
+    "blocked": true,
+    "crit": false,
+    "energyAfter": 76,
+    "seq": 140,
+    "shakenAfter": 0,
+    "target": "Tank-a",
+    "targetHpAfter": 0,
+    "type": "damage_applied",
+  },
+  "outcome": {
+    "loser": "Tank-a",
+    "reason": "defeat",
+    "winner": "balanced-b",
+  },
+}
+`;

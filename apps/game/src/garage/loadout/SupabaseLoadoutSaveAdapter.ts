@@ -34,7 +34,15 @@ import type {
   SaveLoadoutResult,
   SelectActiveBotResult,
   SuggestBotNameResult,
+  RetuneOwnedBotInput,
+  RetuneOwnedBotResult,
 } from './loadoutTypes';
+import type { FighterAttributesResult } from './LoadoutSavePort';
+import {
+  GET_FIGHTER_ATTRIBUTES_RPC,
+  RETUNE_OWNED_CHARACTER_RPC,
+  parseFighterAttributesRpc,
+} from '../../supabase/fighterAttributesRpc';
 import { normalizeGarageLoadout } from './normalizeLoadout';
 
 export const RENAME_OWNED_CHARACTER_RPC = 'rename_owned_character' as const;
@@ -113,9 +121,29 @@ export class SupabaseLoadoutSaveAdapter implements LoadoutSavePort {
       // C16/C17: never fall back to character UUID / player-hero as a label.
       const displayName = playerFacingDisplayName(rawName);
       const botoreName = rawBotore ? playerFacingDisplayName(rawBotore) : null;
+      const rulesVersion = typeof body.rulesVersion === 'string' ? body.rulesVersion : null;
+      const retuneAvailable = body.retuneAvailable === true;
+      const freePoints =
+        body.freePoints &&
+        typeof body.freePoints === 'object' &&
+        typeof body.freePoints.str === 'number'
+          ? {
+              str: body.freePoints.str,
+              spd: body.freePoints.spd,
+              agi: body.freePoints.agi,
+              sta: body.freePoints.sta,
+            }
+          : null;
       return {
         ok: true,
-        character: { characterId, displayName, botoreName },
+        character: {
+          characterId,
+          displayName,
+          botoreName,
+          rulesVersion,
+          retuneAvailable,
+          freePoints,
+        },
       };
     } catch (err) {
       return {
@@ -425,6 +453,7 @@ export class SupabaseLoadoutSaveAdapter implements LoadoutSavePort {
           p_display_name: input.displayName,
           p_paint: input.paint,
           p_weapon: input.weapon,
+          p_free_points: input.freePoints ?? null,
         }),
       });
       if (!res.ok) {
@@ -540,6 +569,136 @@ export class SupabaseLoadoutSaveAdapter implements LoadoutSavePort {
     }
   }
 
+  async retuneOwnedBot(input: RetuneOwnedBotInput): Promise<RetuneOwnedBotResult> {
+    try {
+      const res = await fetch(`${this.config.url}/rest/v1/rpc/${RETUNE_OWNED_CHARACTER_RPC}`, {
+        method: 'POST',
+        headers: {
+          ...this.headers(input.accessToken),
+          Prefer: 'return=representation',
+        },
+        body: JSON.stringify({
+          p_character_id: input.characterId,
+          p_free_points: input.freePoints ?? null,
+        }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as RpcErrorBody;
+        const code = resolveTransportFailureCode({
+          code: err.code ?? `http_${res.status}`,
+          message: err.message ?? err.details,
+          httpStatus: res.status,
+        });
+        return {
+          ok: false,
+          code,
+          message: multiBotPlayerMessage(code, err.message ?? err.details),
+        };
+      }
+      const body = (await res.json()) as Record<string, unknown> | null;
+      if (!body || body.ok !== true) {
+        const code = (body && typeof body.code === 'string' && body.code) || 'invalid_response';
+        return {
+          ok: false,
+          code,
+          message: multiBotPlayerMessage(
+            code,
+            body && typeof body.message === 'string' ? body.message : undefined,
+          ),
+        };
+      }
+      const characterId = typeof body.characterId === 'string' ? body.characterId.trim() : '';
+      const fp = body.freePoints as {
+        str?: number;
+        spd?: number;
+        agi?: number;
+        sta?: number;
+      } | null;
+      if (
+        !characterId ||
+        !fp ||
+        typeof fp.str !== 'number' ||
+        typeof fp.spd !== 'number' ||
+        typeof fp.agi !== 'number' ||
+        typeof fp.sta !== 'number'
+      ) {
+        return {
+          ok: false,
+          code: 'invalid_response',
+          message: 'Could not retune your bot. Try again.',
+        };
+      }
+      return {
+        ok: true,
+        characterId,
+        freePoints: { str: fp.str, spd: fp.spd, agi: fp.agi, sta: fp.sta },
+        retuneAvailable: false,
+      };
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : String(err);
+      return {
+        ok: false,
+        code: 'network_error',
+        message: multiBotPlayerMessage('network_error', raw),
+      };
+    }
+  }
+
+  async getFighterAttributes(input: {
+    characterId: string;
+    accessToken: string;
+  }): Promise<FighterAttributesResult> {
+    try {
+      const res = await fetch(`${this.config.url}/rest/v1/rpc/${GET_FIGHTER_ATTRIBUTES_RPC}`, {
+        method: 'POST',
+        headers: {
+          ...this.headers(input.accessToken),
+          Prefer: 'return=representation',
+        },
+        body: JSON.stringify({ p_character_id: input.characterId }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as RpcErrorBody;
+        const code = resolveTransportFailureCode({
+          code: err.code ?? `http_${res.status}`,
+          message: err.message ?? err.details,
+          httpStatus: res.status,
+        });
+        return {
+          ok: false,
+          code,
+          message: err.message ?? err.details ?? `Failed to load attributes (${res.status})`,
+        };
+      }
+      const parsed = parseFighterAttributesRpc(await res.json());
+      if (!parsed) {
+        return { ok: false, code: 'no_v2_build', message: 'Attributes unavailable' };
+      }
+      if (parsed.ok !== true) {
+        return {
+          ok: false,
+          code: parsed.code ?? 'unavailable',
+          message: parsed.message ?? 'Attributes unavailable',
+        };
+      }
+      return {
+        ok: true,
+        characterId: parsed.characterId,
+        core: parsed.core,
+        sec: parsed.sec,
+        hp: parsed.hp,
+        energy: parsed.energy,
+        fightRulesVersion: parsed.fightRulesVersion ?? 'combat-v1',
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        code: 'network_error',
+        message: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
   private headers(accessToken: string): Record<string, string> {
     return {
       apikey: this.config.anonKey,
@@ -572,6 +731,8 @@ function normalizeOwnedBotRow(
         ? row.atlasVersion.trim()
         : null,
     isActive: row.isActive === true,
+    rulesVersion: typeof row.rulesVersion === 'string' ? row.rulesVersion : null,
+    retuneAvailable: row.retuneAvailable === true,
   };
 }
 
@@ -579,6 +740,10 @@ function multiBotPlayerMessage(code: string, fallback?: string): string {
   switch (code) {
     case 'bot_cap_reached':
       return 'Your Ludus is full';
+    case 'retune_used':
+      return 'This bot was already retuned';
+    case 'free_points_sum':
+      return typeof fallback === 'string' && fallback.trim() ? fallback : 'Spend all 6 free points';
     case 'name_taken':
       return 'You already have a bot with that name';
     case 'invalid_display_name':
