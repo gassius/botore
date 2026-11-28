@@ -5687,17 +5687,29 @@ begin
   perform tests.assert((v_res->>'coinsAwarded')::integer = 0, '0044 missing battle awards 0');
   raise notice 'TEST-OK coins get_battle_coin_award';
 
-  -- Restore today's slots (match F3) so smoke / Edge combat-v1 still have quota.
+  -- Restore today's slots + rolling state (match F3/E3) so smoke / Edge combat-v1 still have quota.
   update public.fight_allowances
      set used_at = null
    where account_id = v_dev
      and utc_day = v_day;
+  insert into public.fight_quota_state (account_id, stored_count, recharge_anchor_at, updated_at)
+  values (v_dev, 3, null, now())
+  on conflict (account_id) do update
+    set stored_count = 3,
+        recharge_anchor_at = null,
+        updated_at = now();
   perform tests.assert(
     (
       select count(*) from public.fight_allowances
        where account_id = v_dev and utc_day = v_day and used_at is null
     ) = 3,
     '0044 seed allowances restored for post-test smoke'
+  );
+  perform tests.assert(
+    (
+      select stored_count from public.fight_quota_state where account_id = v_dev
+    ) = 3,
+    '0044 rolling state restored for post-test smoke'
   );
   raise notice 'TEST-OK coins fight allowances restored';
 

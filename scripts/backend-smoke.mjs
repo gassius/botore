@@ -771,7 +771,7 @@ console.log('SMOKE-OK prepare_fight_context');
       psql(`select count(*) from coin_ledger where account_id='${DEV_ACCOUNT_ID}'`),
     );
     const coinDay = psql(`select (now() at time zone 'utc')::date`);
-    // Free a slot so the coin smoke fight can persist.
+    // Free rolling quota (0043+) so the coin smoke fight can persist.
     psql(`
       update fight_allowances set used_at = null
        where fight_allowance_id = (
@@ -779,6 +779,12 @@ console.log('SMOKE-OK prepare_fight_context');
           where account_id='${DEV_ACCOUNT_ID}' and utc_day='${coinDay}'
           order by slot_index limit 1
        );
+      insert into fight_quota_state (account_id, stored_count, recharge_anchor_at, updated_at)
+      values ('${DEV_ACCOUNT_ID}', 3, null, now())
+      on conflict (account_id) do update
+        set stored_count = 3,
+            recharge_anchor_at = null,
+            updated_at = now();
     `);
     const coinBattle = psql(`select gen_random_uuid()`);
     const coinKey = `smoke-coins-${Date.now()}`;
@@ -892,7 +898,7 @@ console.log('SMOKE-OK prepare_fight_context');
     if (!coinRpcBody.ok || typeof coinRpcBody.balance !== 'number') {
       fail(`get_coin_balance unexpected: ${coinRpc}`);
     }
-    // Free a slot after the coins persist so later edge combat-v1 is not 409.
+    // Restore rolling quota after coins persist so later edge combat-v1 is not 409.
     psql(`
       update fight_allowances set used_at = null
        where fight_allowance_id = (
@@ -901,6 +907,12 @@ console.log('SMOKE-OK prepare_fight_context');
             and used_at is not null
           order by slot_index limit 1
        );
+      insert into fight_quota_state (account_id, stored_count, recharge_anchor_at, updated_at)
+      values ('${DEV_ACCOUNT_ID}', 3, null, now())
+      on conflict (account_id) do update
+        set stored_count = 3,
+            recharge_anchor_at = null,
+            updated_at = now();
     `);
     console.log('SMOKE-OK coins award + idempotent retry + get_coin_balance');
   }
