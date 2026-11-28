@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createSha256Rng, seedToKeyMaterial } from '@botore/rng';
 import { type BattleEventV2, type BattleOutcome, type FighterSnapshotV2 } from '@botore/replay';
 import {
@@ -15,6 +15,9 @@ import {
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURES = join(HERE, 'fixtures');
+
+/** Dense fight loops under V8 coverage are ~2–4× slower and flaky vs fixed timeouts; unit job still runs them. */
+const underCoverage = process.env['BOTORE_VITEST_COVERAGE'] === '1';
 
 interface ParityCase {
   id: string;
@@ -275,25 +278,29 @@ describe('combat v2 — statistical matrix (TS engine)', () => {
     expect(Object.keys(matrix.cells).length).toBe(90);
   });
 
-  it('reduced matrix (n=2000) within ±4 pp of reference via TS engine', () => {
-    const errs: string[] = [];
-    const medians: number[] = [];
-    const timeouts: number[] = [];
-    for (const [key, ref] of Object.entries(matrix.cells)) {
-      const [a, b] = key.split('|') as [string, string];
-      const cell = runMatrixCell(a, b, key, 2000);
-      if (Math.abs(cell.winPct - ref.winPct) > 4.0) {
-        errs.push(`${key}: ${cell.winPct} vs ${ref.winPct}`);
+  it.skipIf(underCoverage)(
+    'reduced matrix (n=2000) within ±4 pp of reference via TS engine',
+    () => {
+      const errs: string[] = [];
+      const medians: number[] = [];
+      const timeouts: number[] = [];
+      for (const [key, ref] of Object.entries(matrix.cells)) {
+        const [a, b] = key.split('|') as [string, string];
+        const cell = runMatrixCell(a, b, key, 2000);
+        if (Math.abs(cell.winPct - ref.winPct) > 4.0) {
+          errs.push(`${key}: ${cell.winPct} vs ${ref.winPct}`);
+        }
+        medians.push(cell.median);
+        timeouts.push(cell.timeoutPct);
       }
-      medians.push(cell.median);
-      timeouts.push(cell.timeoutPct);
-    }
-    expect(errs).toEqual([]);
-    expect(Math.max(...timeouts)).toBeLessThan(1);
-    const mean = medians.reduce((x, y) => x + y, 0) / medians.length;
-    expect(mean).toBeGreaterThanOrEqual(14);
-    expect(mean).toBeLessThanOrEqual(24);
-  }, 300_000);
+      expect(errs).toEqual([]);
+      expect(Math.max(...timeouts)).toBeLessThan(1);
+      const mean = medians.reduce((x, y) => x + y, 0) / medians.length;
+      expect(mean).toBeGreaterThanOrEqual(14);
+      expect(mean).toBeLessThanOrEqual(24);
+    },
+    300_000,
+  );
 
   it('matrix full (n=20000) within ±1.5 pp via TS engine — opt-in FULL_MATRIX=1', () => {
     if (process.env['FULL_MATRIX'] !== '1') {

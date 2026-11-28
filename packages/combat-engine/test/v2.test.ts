@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createSha256Rng, deriveSeed, seedToKeyMaterial, type Rng } from '@botore/rng';
 import {
   type FighterSnapshotV2,
@@ -24,6 +24,9 @@ import {
 } from '../src/v2.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+
+/** Dense fight loops under V8 coverage are ~2–4× slower and flaky vs fixed timeouts; unit job still runs them. */
+const underCoverage = process.env['BOTORE_VITEST_COVERAGE'] === '1';
 
 const SEC_WEIGHTS = {
   qa: [20, 0, 5, 3, 1],
@@ -297,29 +300,33 @@ describe('combat v2 — invariants', () => {
     }
   }
 
-  it(`invariants over 1000 seeds × ${pairs.length} pairs`, () => {
-    const seedsPerPair = 1000;
-    for (const [na, nb] of pairs) {
-      for (let s = 0; s < seedsPerPair; s++) {
-        const seed = deriveSeed(`botore/inv/v2/${na}/${nb}/${s}`);
-        const a = makeArchetype(na, 'a');
-        const b = makeArchetype(nb, 'b');
-        const r1 = runFull('inv', seed, a, b);
-        const r2 = runFull('inv', seed, a, b);
-        expect(r1.replay.checksum).toBe(r2.replay.checksum);
-        expect(r1.hpA).toBeGreaterThanOrEqual(0);
-        expect(r1.hpB).toBeGreaterThanOrEqual(0);
-        expect(r1.enA).toBeGreaterThanOrEqual(0);
-        expect(r1.enA).toBeLessThanOrEqual(a.energy);
-        expect(r1.enB).toBeGreaterThanOrEqual(0);
-        expect(r1.enB).toBeLessThanOrEqual(b.energy);
-        expect(r1.actions).toBeLessThanOrEqual(COMBAT_V2.MAX_ACTIONS);
-        expect(r1.drawCount).toBeGreaterThanOrEqual(2 + r1.actions);
-        const attackEvents = r1.replay.events.filter((e) => e.type === 'attack_selected').length;
-        expect(attackEvents).toBe(r1.actions);
+  it.skipIf(underCoverage)(
+    `invariants over 1000 seeds × ${pairs.length} pairs`,
+    () => {
+      const seedsPerPair = 1000;
+      for (const [na, nb] of pairs) {
+        for (let s = 0; s < seedsPerPair; s++) {
+          const seed = deriveSeed(`botore/inv/v2/${na}/${nb}/${s}`);
+          const a = makeArchetype(na, 'a');
+          const b = makeArchetype(nb, 'b');
+          const r1 = runFull('inv', seed, a, b);
+          const r2 = runFull('inv', seed, a, b);
+          expect(r1.replay.checksum).toBe(r2.replay.checksum);
+          expect(r1.hpA).toBeGreaterThanOrEqual(0);
+          expect(r1.hpB).toBeGreaterThanOrEqual(0);
+          expect(r1.enA).toBeGreaterThanOrEqual(0);
+          expect(r1.enA).toBeLessThanOrEqual(a.energy);
+          expect(r1.enB).toBeGreaterThanOrEqual(0);
+          expect(r1.enB).toBeLessThanOrEqual(b.energy);
+          expect(r1.actions).toBeLessThanOrEqual(COMBAT_V2.MAX_ACTIONS);
+          expect(r1.drawCount).toBeGreaterThanOrEqual(2 + r1.actions);
+          const attackEvents = r1.replay.events.filter((e) => e.type === 'attack_selected').length;
+          expect(attackEvents).toBe(r1.actions);
+        }
       }
-    }
-  }, 180_000);
+    },
+    180_000,
+  );
 
   it('counting rng: exactly one attack-roll nextInt(100) per action', () => {
     for (let s = 0; s < 50; s++) {
