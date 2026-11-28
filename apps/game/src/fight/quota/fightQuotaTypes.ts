@@ -13,8 +13,11 @@ export type FightQuotaSummary = {
   readonly limit: number;
   readonly scope: FightQuotaScope;
   readonly refillPolicy: FightQuotaRefillPolicy;
-  /** ISO-8601 UTC instant; countdown derives only from this. */
-  readonly nextRefillAt: string;
+  /**
+   * ISO-8601 UTC instant for the next +1; countdown derives only from this.
+   * Null/absent when fightsRemaining >= limit (timer stopped).
+   */
+  readonly nextRefillAt: string | null;
   /** Compat / day key for daily policy. */
   readonly utcDay: string;
   /** Alias of fightsRemaining for pre-E3 call sites. */
@@ -48,13 +51,7 @@ export function parseFightQuotaSummary(body: unknown): FightQuotaSummary | null 
     typeof b.nextRefillAt === 'string' && b.nextRefillAt.length > 0 ? b.nextRefillAt : null;
   const utcDay = typeof b.utcDay === 'string' ? b.utcDay : '';
 
-  if (
-    fightsRemaining === null ||
-    limit === null ||
-    scope === null ||
-    refillPolicy === null ||
-    nextRefillAt === null
-  ) {
+  if (fightsRemaining === null || limit === null || scope === null || refillPolicy === null) {
     // Compat: pre-E3 bodies still usable for remaining/day only.
     if (typeof b.allowancesRemaining === 'number' && typeof b.utcDay === 'string') {
       const remaining = b.allowancesRemaining;
@@ -65,11 +62,16 @@ export function parseFightQuotaSummary(body: unknown): FightQuotaSummary | null 
         refillPolicy: isFightQuotaRefillPolicy(b.refillPolicy)
           ? b.refillPolicy
           : 'daily_utc_midnight',
-        nextRefillAt: typeof b.nextRefillAt === 'string' ? b.nextRefillAt : '',
+        nextRefillAt: typeof b.nextRefillAt === 'string' ? b.nextRefillAt : null,
         utcDay: b.utcDay,
         allowancesRemaining: remaining,
       };
     }
+    return null;
+  }
+
+  // Below max requires a concrete nextRefillAt; at/above max null is valid (timer stopped).
+  if (nextRefillAt === null && fightsRemaining < limit) {
     return null;
   }
 
@@ -120,7 +122,7 @@ export function applyDesignCaptureFightQuotaScenario(
   const remaining = scenario === 'exhausted' ? 0 : Math.min(2, Math.max(1, baseLimit - 1));
   const limit = scenario === 'remaining' ? Math.max(baseLimit, remaining + 1) : baseLimit;
 
-  let nextRefillAt = input.quota?.nextRefillAt ?? '';
+  let nextRefillAt = input.quota?.nextRefillAt ?? null;
   if (
     !nextRefillAt ||
     !Number.isFinite(Date.parse(nextRefillAt)) ||
