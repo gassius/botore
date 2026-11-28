@@ -20,6 +20,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint ."
   },
+  "dependencies": {
+    "@noble/hashes": "^2.0.1"
+  },
   "devDependencies": {
     "@botore/eslint-config": "workspace:*",
     "@botore/tsconfig": "workspace:*",

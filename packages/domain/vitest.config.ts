@@ -12,6 +12,12 @@ export default defineConfig({
         functions: 75,
         branches: 70,
         statements: 80,
+        'src/attributes.ts': {
+          lines: 100,
+          branches: 100,
+          functions: 100,
+          statements: 100,
+        },
       },
     },
   },
