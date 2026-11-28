@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { ALL_FIRST_RUN_ROUTES, mapChangedFilesToRoutes } from './map-changed-routes.mjs';
+import {
+  ALL_FIRST_RUN_ROUTES,
+  COIN_PURCHASE_CAPTURE_ROUTES,
+  mapChangedFilesToRoutes,
+} from './map-changed-routes.mjs';
 
 describe('mapChangedFilesToRoutes', () => {
   it('maps confirm fight UI to ConfirmFight', () => {
@@ -47,15 +51,29 @@ describe('mapChangedFilesToRoutes', () => {
     );
   });
 
+  it('keeps coin purchase scenario tokens on the all-first-run-routes path', () => {
+    // Tip that touches design-capture + coins + web-preview tooling (as on #113)
+    // must not drop Customise:confirm-purchase / unaffordable / priced.
+    const routes = mapChangedFilesToRoutes([
+      'apps/game/src/design-capture/captureEnv.ts',
+      'apps/game/src/coins/CoinBalance.tsx',
+      'scripts/web-preview-capture/map-changed-routes.mjs',
+    ]);
+    for (const expected of ALL_FIRST_RUN_ROUTES) {
+      assert.ok(routes.includes(expected), `missing first-run ${expected}`);
+    }
+    for (const expected of COIN_PURCHASE_CAPTURE_ROUTES) {
+      assert.ok(routes.includes(expected), `missing scenario ${expected} in ${routes.join(',')}`);
+    }
+  });
+
   it('maps coins module to coin surfaces + purchase capture stills', () => {
     const routes = mapChangedFilesToRoutes(['apps/game/src/coins/CoinBalance.tsx']);
     for (const expected of [
       'Stable',
       'CreateBot',
       'Customise',
-      'Customise:confirm-purchase',
-      'Customise:unaffordable',
-      'Customise:priced',
+      ...COIN_PURCHASE_CAPTURE_ROUTES,
       'Opponents',
       'FightResult',
     ]) {
@@ -69,9 +87,7 @@ describe('mapChangedFilesToRoutes', () => {
       'Stable',
       'CreateBot',
       'Customise',
-      'Customise:confirm-purchase',
-      'Customise:unaffordable',
-      'Customise:priced',
+      ...COIN_PURCHASE_CAPTURE_ROUTES,
       'Opponents',
       'FightResult',
     ]) {
