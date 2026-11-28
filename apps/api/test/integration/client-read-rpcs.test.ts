@@ -220,8 +220,15 @@ d('client-read RPCs via PostgREST (local supabase)', () => {
     expect(Number(json.limit)).toBeGreaterThanOrEqual(1);
     expect(['player', 'bot']).toContain(json.scope);
     expect(['daily_utc_midnight', 'rolling_per_fight']).toContain(json.refillPolicy);
-    expect(typeof json.nextRefillAt).toBe('string');
-    expect((json.nextRefillAt as string).length).toBeGreaterThan(10);
+    // Rolling full: nextRefillAt is null. Below max: ISO-8601 string.
+    const remaining = Number(json.fightsRemaining);
+    const limit = Number(json.limit);
+    if (remaining >= limit) {
+      expect(json.nextRefillAt == null).toBe(true);
+    } else {
+      expect(typeof json.nextRefillAt).toBe('string');
+      expect((json.nextRefillAt as string).length).toBeGreaterThan(10);
+    }
   });
 
   it('anon cannot execute get_fight_allowance_summary', async () => {
