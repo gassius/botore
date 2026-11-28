@@ -1,5 +1,6 @@
 /**
- * UX-1 Confirm Fight secondaries (6×30 pt) + highlight rules.
+ * UX-1 Confirm Fight secondaries (6 compact rows) + highlight rules.
+ * Tightened for 390×844: six rows + CORE + fights + START with no scroll.
  */
 import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
@@ -106,44 +107,44 @@ const styles = StyleSheet.create({
     gap: 0,
   },
   row: {
-    height: 26,
+    height: 22,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 0,
   },
   value: {
-    width: 28,
+    width: 26,
     fontWeight: '700',
-    fontSize: 14,
+    fontSize: 12,
     fontVariant: ['tabular-nums'],
     color: garageTag.graphite,
   },
   valueYou: {
     textAlign: 'right',
-    marginRight: 4,
+    marginRight: 3,
   },
   valueThem: {
     textAlign: 'left',
-    marginLeft: 4,
+    marginLeft: 3,
   },
   valueLead: {
     color: garageTag.mustard,
   },
   track: {
-    width: 90,
-    height: 8,
+    width: 88,
+    height: 7,
     borderRadius: 2,
     backgroundColor: garageTag.paper,
     overflow: 'hidden',
   },
   trackYou: {
-    marginRight: 6,
+    marginRight: 4,
   },
   trackThem: {
-    marginLeft: 6,
+    marginLeft: 4,
   },
   fill: {
-    height: 8,
+    height: 7,
     borderRadius: 2,
   },
   fillYou: {
@@ -155,14 +156,14 @@ const styles = StyleSheet.create({
   icon: {
     width: ATTR_ICON_SIZE_PT,
     height: ATTR_ICON_SIZE_PT,
-    marginHorizontal: 4,
+    marginHorizontal: 3,
   },
   label: {
-    width: 52,
+    width: 50,
     textAlign: 'center',
     fontWeight: '700',
-    fontSize: 11,
-    letterSpacing: 0.4,
+    fontSize: 10,
+    letterSpacing: 0.3,
     color: garageTag.graphite,
   },
 });

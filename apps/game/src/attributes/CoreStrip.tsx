@@ -189,16 +189,16 @@ void ATTR_FULL;
 const styles = StyleSheet.create({
   strip: {
     width: '100%',
-    minHeight: 44,
+    minHeight: 36,
     borderWidth: 2,
     borderColor: garageTag.graphite,
     borderRadius: 6,
     backgroundColor: garageTag.white,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
   stripHead: {
     flexDirection: 'row',
@@ -226,14 +226,14 @@ const styles = StyleSheet.create({
   chip: {
     flex: 1,
     minWidth: 0,
-    height: 32,
+    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },
   chipLabel: {
     fontWeight: '700',
-    fontSize: 9,
-    letterSpacing: 0.4,
+    fontSize: 8,
+    letterSpacing: 0.3,
     color: garageTag.steel,
   },
   chipPair: {

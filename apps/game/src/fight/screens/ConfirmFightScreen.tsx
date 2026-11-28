@@ -536,13 +536,12 @@ export function ConfirmFightScreen(props: {
 
         <View style={styles.bandRule} />
 
-        {/* PRR B1: bounded scroll under the fixed 410pt band; footer stays pinned. */}
-        <ScrollView
-          style={styles.midScroll}
-          contentContainerStyle={styles.midScrollContent}
-          keyboardShouldPersistTaps="handled"
-          testID="confirm-mid-scroll"
-        >
+        {/*
+          UX-1 / AD 6100449227: six secondaries + CORE + fights + START must fit
+          at 390×844 with no scroll. Keep nameplates/tape/attrs/CORE flex-shrink 0
+          above the footer; banners may scroll in leftover space only.
+        */}
+        <View style={styles.midColumn} testID="confirm-mid-scroll">
           {!confirmed || !canProgress ? (
             <View style={styles.bannerPad}>
               <StatusErrorBanner
@@ -610,68 +609,75 @@ export function ConfirmFightScreen(props: {
             </View>
           )}
 
-          {recoverable && (allowances === null || allowances < 1) ? (
-            <View style={styles.bannerPad}>
-              <StatusErrorBanner
-                title="Recover previous fight"
-                detail="A fight may already be committed for this opponent. Start/Retry reuses the same idempotency key — it will not spend another slot."
-                testID="confirm-recover-intent"
-              />
-            </View>
-          ) : null}
+          <ScrollView
+            style={styles.bannerScroll}
+            contentContainerStyle={styles.bannerScrollContent}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
+          >
+            {recoverable && (allowances === null || allowances < 1) ? (
+              <View style={styles.bannerPad}>
+                <StatusErrorBanner
+                  title="Recover previous fight"
+                  detail="A fight may already be committed for this opponent. Start/Retry reuses the same idempotency key — it will not spend another slot."
+                  testID="confirm-recover-intent"
+                />
+              </View>
+            ) : null}
 
-          {failureKind ? (
-            <View style={styles.bannerPad}>
-              <SessionFailureBanner
-                kind={failureKind}
-                {...(submit.status === 'error' ? { detail: submit.message } : {})}
-                testID={`confirm-session-${failureKind}`}
-              />
-            </View>
-          ) : null}
+            {failureKind ? (
+              <View style={styles.bannerPad}>
+                <SessionFailureBanner
+                  kind={failureKind}
+                  {...(submit.status === 'error' ? { detail: submit.message } : {})}
+                  testID={`confirm-session-${failureKind}`}
+                />
+              </View>
+            ) : null}
 
-          {otherError ? (
-            <View style={styles.bannerPad}>
-              <StatusErrorBanner
-                title="Fight request failed"
-                detail={otherError.message}
-                testID="confirm-error"
-              />
-            </View>
-          ) : null}
+            {otherError ? (
+              <View style={styles.bannerPad}>
+                <StatusErrorBanner
+                  title="Fight request failed"
+                  detail={otherError.message}
+                  testID="confirm-error"
+                />
+              </View>
+            ) : null}
 
-          {eligMessage && !allowanceError && !noAllowance ? (
-            <View style={styles.bannerPad}>
-              <StatusErrorBanner
-                title="Not eligible"
-                detail={eligMessage}
-                testID="confirm-eligibility-error"
-              />
-            </View>
-          ) : null}
+            {eligMessage && !allowanceError && !noAllowance ? (
+              <View style={styles.bannerPad}>
+                <StatusErrorBanner
+                  title="Not eligible"
+                  detail={eligMessage}
+                  testID="confirm-eligibility-error"
+                />
+              </View>
+            ) : null}
 
-          {playbackBlocked ? (
-            <View style={styles.bannerPad}>
-              <StatusErrorBanner
-                title="Server fight required"
-                detail={playbackBlocked}
-                testID="confirm-playback-blocked"
-              />
-            </View>
-          ) : null}
+            {playbackBlocked ? (
+              <View style={styles.bannerPad}>
+                <StatusErrorBanner
+                  title="Server fight required"
+                  detail={playbackBlocked}
+                  testID="confirm-playback-blocked"
+                />
+              </View>
+            ) : null}
 
-          {fightKind === 'unavailable' || candidatesKind === 'unavailable' ? (
-            <View style={styles.bannerPad}>
-              <StatusErrorBanner
-                title="Backend required"
-                detail="EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY must be set. DEV fight scaffolds are not used on playable builds."
-                testID="confirm-misconfigured"
-              />
-            </View>
-          ) : null}
-        </ScrollView>
+            {fightKind === 'unavailable' || candidatesKind === 'unavailable' ? (
+              <View style={styles.bannerPad}>
+                <StatusErrorBanner
+                  title="Backend required"
+                  detail="EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY must be set. DEV fight scaffolds are not used on playable builds."
+                  testID="confirm-misconfigured"
+                />
+              </View>
+            ) : null}
+          </ScrollView>
+        </View>
 
-        {/* D2: pin CORE between secondaries scroll and FIGHTS REMAINING. */}
+        {/* D2: CORE stays between all six secondaries and FIGHTS REMAINING. */}
         {youAttrs &&
         themAttrs &&
         youAttrs.fightRulesVersion === 'combat-v2' &&
@@ -851,13 +857,17 @@ const styles = StyleSheet.create({
     width: '100%',
     backgroundColor: garageTag.graphite,
   },
-  midScroll: {
+  midColumn: {
     flex: 1,
+    minHeight: 0,
   },
-  midScrollContent: {
-    gap: 8,
-    paddingBottom: 8,
-    flexGrow: 1,
+  bannerScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  bannerScrollContent: {
+    gap: 6,
+    paddingBottom: 2,
   },
   bannerPad: {
     marginHorizontal: 12,
@@ -865,8 +875,9 @@ const styles = StyleSheet.create({
   belowBand: {
     width: '100%',
     paddingHorizontal: 12,
-    paddingTop: 8,
-    gap: 8,
+    paddingTop: 4,
+    gap: 4,
+    flexShrink: 0,
   },
   namePlates: {
     flexDirection: 'row',
@@ -875,7 +886,7 @@ const styles = StyleSheet.create({
   },
   plate: {
     width: CONFIRM_FACE_OFF.plateWidth,
-    minHeight: CONFIRM_FACE_OFF.plateHeight,
+    minHeight: 40,
     alignSelf: 'flex-start',
   },
   tape: {
@@ -884,21 +895,21 @@ const styles = StyleSheet.create({
     borderColor: garageTag.graphite,
     borderRadius: garageTag.cutCorner,
     backgroundColor: garageTag.white,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    gap: 2,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    gap: 0,
   },
   tapeHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 2,
+    marginBottom: 0,
   },
   tapeHeadYou: {
     flex: 1,
     textAlign: 'left',
     fontWeight: '800',
-    fontSize: 11,
-    letterSpacing: 0.8,
+    fontSize: 10,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: garageTag.steel,
   },
@@ -909,22 +920,22 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'right',
     fontWeight: '800',
-    fontSize: 11,
-    letterSpacing: 0.8,
+    fontSize: 10,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: garageTag.steel,
   },
   tapeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 20,
-    height: 20,
+    minHeight: 17,
+    height: 17,
   },
   tapeYou: {
     flex: 1,
     textAlign: 'left',
     fontWeight: '700',
-    fontSize: 14,
+    fontSize: 12,
     fontVariant: ['tabular-nums'],
     color: garageTag.graphite,
   },
@@ -932,8 +943,8 @@ const styles = StyleSheet.create({
     width: 88,
     textAlign: 'center',
     fontWeight: '700',
-    fontSize: 9,
-    letterSpacing: 0.6,
+    fontSize: 8,
+    letterSpacing: 0.5,
     textTransform: 'uppercase',
     color: garageTag.steel,
   },
@@ -941,27 +952,28 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'right',
     fontWeight: '700',
-    fontSize: 14,
+    fontSize: 12,
     fontVariant: ['tabular-nums'],
     color: garageTag.graphite,
   },
   attrBlock: {
     width: '100%',
-    gap: 6,
-    marginTop: 4,
+    gap: 0,
+    marginTop: 2,
+    flexShrink: 0,
   },
   corePinned: {
     width: '100%',
     paddingHorizontal: 12,
-    paddingTop: 4,
-    paddingBottom: 4,
+    paddingTop: 2,
+    paddingBottom: 2,
     flexShrink: 0,
   },
   footer: {
     paddingHorizontal: 12,
-    paddingTop: 4,
-    paddingBottom: 4,
-    gap: 8,
+    paddingTop: 2,
+    paddingBottom: 2,
+    gap: 4,
   },
   eligText: {
     textAlign: 'center',
