@@ -245,7 +245,7 @@ select distinct on (character_id)
   quirk,
   rules_version
 from public.character_build_versions
-order by character_id, created_at desc;
+order by character_id, created_at desc, build_version_id desc;
 
 grant select on public.current_character_builds to authenticated, anon;
 

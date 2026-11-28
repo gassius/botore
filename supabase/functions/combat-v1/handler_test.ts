@@ -464,6 +464,33 @@ Deno.test('handler dispatches combat-v2 when context rulesVersion is combat-v2',
   assertEquals(body.replay.checksum.length, 64);
 });
 
+Deno.test('handler falls back to combat-v1 when flag is v2 but fighters are v1', async () => {
+  let persistedRules: string | undefined;
+  const res = await handleCombatRequest(
+    post({ opponentId: 'opp-sir-bot' }, { 'Idempotency-Key': 'test-key-v2-fallback-0001' }),
+    baseDeps({
+      prepareFightContext: async () => ({
+        ...eligibleContext(),
+        rulesVersion: 'combat-v2',
+      }),
+      persistFightResult: async (args) => {
+        persistedRules = args.rulesVersion;
+        assertEquals(args.rulesVersion, 'combat-v1');
+        assertEquals((args.replay as { rulesVersion: string }).rulesVersion, 'combat-v1');
+        return okPersist({
+          battleId: args.battleId,
+          replayChecksum: (args.replay as { checksum: string }).checksum,
+        });
+      },
+    }),
+  );
+  assertEquals(res.status, 200);
+  assertEquals(persistedRules, 'combat-v1');
+  const body = await res.json();
+  assertEquals(body.rulesVersion, 'combat-v1');
+  assertEquals(body.replay.rulesVersion, 'combat-v1');
+});
+
 Deno.test('handler repeated v2 request returns combat-v2 from stored replay', async () => {
   const originalId = '0b3f7c9e-aaaa-4bbb-8ccc-ddddeeeeff01';
   const res = await handleCombatRequest(

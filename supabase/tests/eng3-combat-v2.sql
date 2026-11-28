@@ -266,6 +266,24 @@ begin
     into v_md5
     from character_build_versions where rules_version = 'combat-v1';
 
+  -- B1: after seed+backfill (same transaction → tied now()), current tip is v2.
+  perform tests.assert(
+    (select rules_version from current_character_builds where character_id = 'opp-dex-bot')
+      = 'combat-v2',
+    'opp-dex-bot current is combat-v2 after backfill'
+  );
+  perform tests.assert(
+    (select rules_version from current_character_builds where character_id = 'player-hero')
+      = 'combat-v2',
+    'player-hero current is combat-v2 after backfill'
+  );
+  perform tests.assert(
+    (select count(*) from current_character_builds
+      where character_id in ('opp-sir-bot', 'opp-dex-bot', 'opp-hp-bot', 'npc-bot-forge')
+        and rules_version is distinct from 'combat-v2') = 0,
+    'seeded NPC currents are combat-v2 after backfill'
+  );
+
   perform tests.assert(
     (select core_str||','||core_spd||','||core_agi||','||core_sta
        from current_character_builds where character_id = 'player-hero') = '3,3,3,3',
@@ -409,6 +427,32 @@ begin
   perform tests.assert(v_builds_after = v_builds_before, 'paint swap writes no build');
 
   update public.characters set retune_available = true where character_id = 'player-hero';
+
+  -- M3: negative / fractional free points through retune (flag must stay available).
+  set local role authenticated;
+  v_res := public.retune_owned_character(
+    'player-hero',
+    '{"str":-1,"spd":3,"agi":2,"sta":2}'::jsonb
+  );
+  reset role;
+  perform tests.assert(v_res->>'code' = 'free_points_sum', 'retune negative free');
+  perform tests.assert(
+    (select retune_available from characters where character_id='player-hero') is true,
+    'retune neg keeps flag'
+  );
+
+  set local role authenticated;
+  v_res := public.retune_owned_character(
+    'player-hero',
+    '{"str":2.5,"spd":1.5,"agi":1,"sta":1}'::jsonb
+  );
+  reset role;
+  perform tests.assert(v_res->>'code' = 'free_points_sum', 'retune fractional free');
+  perform tests.assert(
+    (select retune_available from characters where character_id='player-hero') is true,
+    'retune frac keeps flag'
+  );
+
   set local role authenticated;
   v_res := public.retune_owned_character('player-hero', '{"str":0,"spd":0,"agi":0,"sta":6}'::jsonb);
   reset role;

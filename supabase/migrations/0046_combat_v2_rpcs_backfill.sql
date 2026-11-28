@@ -1281,7 +1281,12 @@ begin
       using errcode = '42501';
   end if;
 
-  select * into v_char from public.characters c where c.character_id = p_character_id;
+  -- Lock the character row before reading retune_available so concurrent
+  -- callers cannot both consume the one free retune.
+  select * into v_char
+    from public.characters c
+   where c.character_id = p_character_id
+   for update;
   if not found
      or v_char.account_id is distinct from v_caller
      or v_char.is_opponent
@@ -2237,16 +2242,32 @@ declare
   v_legs text;
   v_loadout jsonb;
   v_is_npc_path boolean;
+  v_created_at timestamptz;
 begin
+  -- Prefer lateral latest-by-(created_at, build_version_id) so we see the true
+  -- tip even when seed/backfill share a transaction timestamp.
   for v_rec in
     select c.character_id, c.is_opponent, coalesce(c.owner_is_npc, false) as owner_is_npc,
            b.hp, b.strength, b.agility, b.speed, b.weapon_kind, b.weapon_power,
-           b.rules_version
+           b.rules_version, b.created_at as prev_created_at
       from public.characters c
-      join public.current_character_builds b on b.character_id = c.character_id
+      join lateral (
+        select cbv.hp, cbv.strength, cbv.agility, cbv.speed,
+               cbv.weapon_kind, cbv.weapon_power, cbv.rules_version, cbv.created_at
+          from public.character_build_versions cbv
+         where cbv.character_id = c.character_id
+         order by cbv.created_at desc, cbv.build_version_id desc
+         limit 1
+      ) b on true
      where coalesce(b.rules_version, 'combat-v1') = 'combat-v1'
   loop
     v_is_npc_path := v_rec.is_opponent or v_rec.owner_is_npc;
+    -- seed.sql is one transaction: now() is frozen, so default created_at ties
+    -- with the v1 row. Force a strictly later wall-clock tip.
+    v_created_at := greatest(
+      clock_timestamp(),
+      v_rec.prev_created_at + interval '1 microsecond'
+    );
 
     if v_is_npc_path then
       select * into v_npc_core
@@ -2286,7 +2307,8 @@ begin
       end if;
       insert into public.character_build_versions (
         character_id, hp, strength, agility, speed, weapon_kind, weapon_power,
-        core_str, core_spd, core_agi, core_sta, free_points, quirk, rules_version
+        core_str, core_spd, core_agi, core_sta, free_points, quirk, rules_version,
+        created_at
       ) values (
         v_rec.character_id,
         v_rec.hp, v_rec.strength, v_rec.agility, v_rec.speed,
@@ -2294,7 +2316,8 @@ begin
         v_npc_core.core_str, v_npc_core.core_spd, v_npc_core.core_agi, v_npc_core.core_sta,
         null,
         public._quirk_v2(v_rec.character_id),
-        'combat-v2'
+        'combat-v2',
+        v_created_at
       );
       v_inserted := v_inserted + 1;
     else
@@ -2308,7 +2331,8 @@ begin
       v_core := public.derive_core_v2(v_head, v_body, v_legs, v_free);
       insert into public.character_build_versions (
         character_id, hp, strength, agility, speed, weapon_kind, weapon_power,
-        core_str, core_spd, core_agi, core_sta, free_points, quirk, rules_version
+        core_str, core_spd, core_agi, core_sta, free_points, quirk, rules_version,
+        created_at
       ) values (
         v_rec.character_id,
         v_rec.hp, v_rec.strength, v_rec.agility, v_rec.speed,
@@ -2319,7 +2343,8 @@ begin
         (v_core->>'sta')::smallint,
         v_free,
         public._quirk_v2(v_rec.character_id),
-        'combat-v2'
+        'combat-v2',
+        v_created_at
       );
       update public.characters
          set retune_available = true

@@ -512,22 +512,28 @@ export async function handleCombatRequest(req: Request, deps: CombatDeps): Promi
 
     const battleId = (deps.createBattleId ?? (() => crypto.randomUUID()))();
     const seed = (deps.createBattleSeed ?? createBattleSeed)();
-    const rulesVersion = ctx.rulesVersion === 'combat-v2' ? 'combat-v2' : 'combat-v1';
+    // Persist the rulesVersion of the branch actually taken. If the flag says
+    // combat-v2 but a fighter row is still v1-shaped, fall back to v1 rather
+    // than labeling a v1 replay as combat-v2 (persist would reject that).
+    const useV2 =
+      ctx.rulesVersion === 'combat-v2' &&
+      isFighterRowV2(ctx.attacker) &&
+      isFighterRowV2(ctx.defender);
+    const rulesVersion = useV2 ? 'combat-v2' : 'combat-v1';
 
-    const replay =
-      rulesVersion === 'combat-v2' && isFighterRowV2(ctx.attacker) && isFighterRowV2(ctx.defender)
-        ? computeCombatReplayV2({
-            battleId,
-            seed,
-            attacker: toSnapshotV2(ctx.attacker),
-            defender: toSnapshotV2(ctx.defender),
-          })
-        : computeCombatReplay({
-            battleId,
-            seed,
-            attacker: toSnapshot(ctx.attacker as FighterRowV1),
-            defender: toSnapshot(ctx.defender as FighterRowV1),
-          });
+    const replay = useV2
+      ? computeCombatReplayV2({
+          battleId,
+          seed,
+          attacker: toSnapshotV2(ctx.attacker as FighterRowV2),
+          defender: toSnapshotV2(ctx.defender as FighterRowV2),
+        })
+      : computeCombatReplay({
+          battleId,
+          seed,
+          attacker: toSnapshot(ctx.attacker as FighterRowV1),
+          defender: toSnapshot(ctx.defender as FighterRowV1),
+        });
 
     const persisted = await deps.persistFightResult({
       accountId,
