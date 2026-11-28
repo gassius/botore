@@ -69,6 +69,43 @@ describe('E3 fight quota parse + countdown', () => {
     expect(quota!.fightsRemaining >= quota!.limit).toBe(true);
   });
 
+  it('accepts nextRefillAt null when full (timer stopped)', () => {
+    const quota = parseFightQuotaSummary({
+      ok: true,
+      fightsRemaining: 3,
+      limit: 3,
+      scope: 'player',
+      refillPolicy: 'rolling_per_fight',
+      nextRefillAt: null,
+      utcDay: '2026-11-28',
+      allowancesRemaining: 3,
+    });
+    expect(quota).toEqual({
+      fightsRemaining: 3,
+      limit: 3,
+      scope: 'player',
+      refillPolicy: 'rolling_per_fight',
+      nextRefillAt: null,
+      utcDay: '2026-11-28',
+      allowancesRemaining: 3,
+    });
+    expect(quota!.fightsRemaining >= quota!.limit).toBe(true);
+  });
+
+  it('accepts absent nextRefillAt when full', () => {
+    const quota = parseFightQuotaSummary({
+      ok: true,
+      fightsRemaining: 3,
+      limit: 3,
+      scope: 'player',
+      refillPolicy: 'rolling_per_fight',
+      utcDay: '2026-11-28',
+      allowancesRemaining: 3,
+    });
+    expect(quota?.nextRefillAt).toBeNull();
+    expect(quota!.fightsRemaining >= quota!.limit).toBe(true);
+  });
+
   it('exposes exhausted remaining=0 with nextRefillAt for hero countdown', () => {
     const quota = parseFightQuotaSummary({
       ok: true,
@@ -106,7 +143,8 @@ describe('E3 fight quota parse + countdown', () => {
     expect(forced.quota?.fightsRemaining).toBe(2);
     expect(forced.quota?.limit).toBe(3);
     expect(forced.quota!.fightsRemaining < forced.quota!.limit).toBe(true);
-    expect(Date.parse(forced.quota!.nextRefillAt)).toBeGreaterThan(now);
+    expect(forced.quota!.nextRefillAt).toBeTruthy();
+    expect(Date.parse(forced.quota!.nextRefillAt!)).toBeGreaterThan(now);
   });
 
   it('forces design-capture exhausted to 0 while keeping limit', () => {
