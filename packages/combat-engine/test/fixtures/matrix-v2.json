@@ -3,547 +3,638 @@
     "Balanced|Bruiser": {
       "median": 19,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 48.965
+      "winPct": 49.765
     },
     "Balanced|Brute": {
       "median": 16,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 41.665
+      "winPct": 42.225
     },
     "Balanced|Evader": {
       "median": 19,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 37.365
+      "winPct": 36.985
     },
     "Balanced|Glass-AGI": {
       "median": 18,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 36.075
+      "winPct": 36.135
     },
     "Balanced|Glass-SPD": {
       "median": 18,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 37.09
+      "winPct": 36.58
     },
     "Balanced|Glass-STA": {
       "median": 26,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 58.94
+      "winPct": 59.96
     },
     "Balanced|Glass-STR": {
       "median": 14,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 47.49
+      "winPct": 47.805
     },
     "Balanced|Striker": {
       "median": 19,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 44.715
+      "winPct": 44.395
     },
     "Balanced|Tank": {
       "median": 22,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 51.715
+      "winPct": 51.945
     },
     "Bruiser|Balanced": {
       "median": 19,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 50.57
+      "winPct": 50.86
     },
     "Bruiser|Brute": {
       "median": 15,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 42.5
+      "winPct": 42.705
     },
     "Bruiser|Evader": {
       "median": 18,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 38.63
+      "winPct": 38.54
     },
     "Bruiser|Glass-AGI": {
       "median": 18,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 35.77
+      "winPct": 34.965
     },
     "Bruiser|Glass-SPD": {
       "median": 17,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 44.005
+      "winPct": 44.435
     },
     "Bruiser|Glass-STA": {
       "median": 25,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 61.325
+      "winPct": 60.81
     },
     "Bruiser|Glass-STR": {
       "median": 13,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 48.01
+      "winPct": 48.07
     },
     "Bruiser|Striker": {
       "median": 18,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 49.255
+      "winPct": 49.925
     },
     "Bruiser|Tank": {
       "median": 21,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
       "winPct": 51.625
     },
     "Brute|Balanced": {
       "median": 16,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 57.21
+      "winPct": 57.2
     },
     "Brute|Bruiser": {
       "median": 15,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 57.485
+      "winPct": 57.03
     },
     "Brute|Evader": {
       "median": 15,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 46.445
+      "winPct": 45.815
     },
     "Brute|Glass-AGI": {
       "median": 15,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 43.085
+      "winPct": 43.495
     },
     "Brute|Glass-SPD": {
       "median": 14,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 54.225
+      "winPct": 53.41
     },
     "Brute|Glass-STA": {
       "median": 21,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 63.315
+      "winPct": 64.31
     },
     "Brute|Glass-STR": {
       "median": 11,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 53.65
+      "winPct": 53.61
     },
     "Brute|Striker": {
       "median": 15,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 58.36
+      "winPct": 58.105
     },
     "Brute|Tank": {
       "median": 17,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 58.19
+      "winPct": 58.215
     },
     "Evader|Balanced": {
       "median": 19,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 62.395
+      "winPct": 63.05
     },
     "Evader|Bruiser": {
       "median": 18,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 61.335
+      "winPct": 62.035
     },
     "Evader|Brute": {
       "median": 15,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 54.2
+      "winPct": 53.965
     },
     "Evader|Glass-AGI": {
       "median": 17,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 51.325
+      "winPct": 51.545
     },
     "Evader|Glass-SPD": {
       "median": 17,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 41.47
+      "winPct": 42.41
     },
     "Evader|Glass-STA": {
       "median": 24,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 69.465
+      "winPct": 69.26
     },
     "Evader|Glass-STR": {
       "median": 14,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 56.395
+      "winPct": 56.37
     },
     "Evader|Striker": {
       "median": 18,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 52.795
+      "winPct": 52.79
     },
     "Evader|Tank": {
       "median": 20,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 64.61
+      "winPct": 63.78
     },
     "Glass-AGI|Balanced": {
       "median": 18,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 63.595
+      "winPct": 63.63
     },
     "Glass-AGI|Bruiser": {
       "median": 18,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 63.665
+      "winPct": 64.31
     },
     "Glass-AGI|Brute": {
       "median": 15,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 56.465
+      "winPct": 57.16
     },
     "Glass-AGI|Evader": {
       "median": 17,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 48.57
+      "winPct": 48.69
     },
     "Glass-AGI|Glass-SPD": {
       "median": 17,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 40.815
+      "winPct": 40.885
     },
     "Glass-AGI|Glass-STA": {
       "median": 24,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 68.335
+      "winPct": 68.545
     },
     "Glass-AGI|Glass-STR": {
       "median": 14,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 59.79
+      "winPct": 60.235
     },
     "Glass-AGI|Striker": {
       "median": 18,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 51.84
+      "winPct": 51.71
     },
     "Glass-AGI|Tank": {
       "median": 20,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 65.955
+      "winPct": 66.63
     },
     "Glass-SPD|Balanced": {
       "median": 18,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 62.77
+      "winPct": 62.775
     },
     "Glass-SPD|Bruiser": {
       "median": 17,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 55.695
+      "winPct": 55.505
     },
     "Glass-SPD|Brute": {
       "median": 14,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 46.35
+      "winPct": 45.855
     },
     "Glass-SPD|Evader": {
       "median": 17,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 58.295
+      "winPct": 57.9
     },
     "Glass-SPD|Glass-AGI": {
       "median": 17,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 59.375
+      "winPct": 59.005
     },
     "Glass-SPD|Glass-STA": {
       "median": 24,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 71.585
+      "winPct": 71.105
     },
     "Glass-SPD|Glass-STR": {
       "median": 13,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 44.415
+      "winPct": 45.105
     },
     "Glass-SPD|Striker": {
       "median": 18,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 59.21
+      "winPct": 59.875
     },
     "Glass-SPD|Tank": {
       "median": 20,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 60.23
+      "winPct": 60.215
     },
     "Glass-STA|Balanced": {
       "median": 26,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 40.81
+      "winPct": 40.44
     },
     "Glass-STA|Bruiser": {
       "median": 25,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 39.345
+      "winPct": 38.71
     },
     "Glass-STA|Brute": {
       "median": 21,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 36.535
+      "winPct": 35.885
     },
     "Glass-STA|Evader": {
       "median": 24,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 31.325
+      "winPct": 31.14
     },
     "Glass-STA|Glass-AGI": {
       "median": 24,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 31.83
+      "winPct": 31.355
     },
     "Glass-STA|Glass-SPD": {
       "median": 24,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 28.925
+      "winPct": 28.64
     },
     "Glass-STA|Glass-STR": {
       "median": 20,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 47.79
+      "winPct": 48.08
     },
     "Glass-STA|Striker": {
       "median": 25,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 37.325
+      "winPct": 35.975
     },
     "Glass-STA|Tank": {
       "median": 28,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 41.17
+      "winPct": 41.105
     },
     "Glass-STR|Balanced": {
       "median": 14,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 51.07
+      "winPct": 52.245
     },
     "Glass-STR|Bruiser": {
       "median": 13,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 51.845
+      "winPct": 52.645
     },
     "Glass-STR|Brute": {
       "median": 11,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 46.325
+      "winPct": 46.635
     },
     "Glass-STR|Evader": {
       "median": 14,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 43.635
+      "winPct": 43.705
     },
     "Glass-STR|Glass-AGI": {
       "median": 14,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 40.075
+      "winPct": 40.85
     },
     "Glass-STR|Glass-SPD": {
       "median": 13,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 55.845
+      "winPct": 54.805
     },
     "Glass-STR|Glass-STA": {
       "median": 20,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 51.545
+      "winPct": 51.675
     },
     "Glass-STR|Striker": {
       "median": 14,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 56.305
+      "winPct": 55.675
     },
     "Glass-STR|Tank": {
       "median": 16,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 49.485
+      "winPct": 49.91
     },
     "Striker|Balanced": {
       "median": 19,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 55.935
+      "winPct": 56.08
     },
     "Striker|Bruiser": {
-      "median": 18,
+      "median": 19,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 50.26
+      "winPct": 51.005
     },
     "Striker|Brute": {
       "median": 15,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 41.645
+      "winPct": 42.03
     },
     "Striker|Evader": {
       "median": 18,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 47.635
+      "winPct": 47.64
     },
     "Striker|Glass-AGI": {
       "median": 18,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 47.6
+      "winPct": 48.395
     },
     "Striker|Glass-SPD": {
       "median": 18,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 40.06
+      "winPct": 40.83
     },
     "Striker|Glass-STA": {
       "median": 25,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 63.58
+      "winPct": 63.705
     },
     "Striker|Glass-STR": {
       "median": 14,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 44.205
+      "winPct": 44.02
     },
     "Striker|Tank": {
       "median": 21,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 55.25
+      "winPct": 55.06
     },
     "Tank|Balanced": {
       "median": 22,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 48.11
+      "winPct": 48.685
     },
     "Tank|Bruiser": {
-      "median": 20,
+      "median": 21,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 48.735
+      "winPct": 48.77
     },
     "Tank|Brute": {
       "median": 17,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 41.635
+      "winPct": 41.62
     },
     "Tank|Evader": {
       "median": 20,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 35.295
+      "winPct": 35.695
     },
     "Tank|Glass-AGI": {
       "median": 20,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 34.13
+      "winPct": 33.86
     },
     "Tank|Glass-SPD": {
       "median": 20,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 40.1
+      "winPct": 39.39
     },
     "Tank|Glass-STA": {
       "median": 29,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 58.815
+      "winPct": 58.465
     },
     "Tank|Glass-STR": {
       "median": 16,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 50.315
+      "winPct": 49.86
     },
     "Tank|Striker": {
       "median": 21,
       "n": 20000,
+      "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
       "timeoutPct": 0.0,
-      "winPct": 45.55
+      "winPct": 45.725
     }
   },
   "n": 20000,
-  "note": "Statistical reference for \u00b11.5 pp TS matrix check (AC6). Not sha256 parity.",
-  "rng": "random.Random",
+  "note": "Statistical reference for TS-engine matrix check. Seeds are deterministic.",
+  "rng": "sha256-counter-v1",
   "rulesVersion": "combat-v2",
-  "version": 1
+  "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
+  "version": 2
 }

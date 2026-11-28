@@ -3,9 +3,10 @@
 combat-v2 reference simulator for parity fixtures / matrix generation.
 
 NOT product code. Mirrors packages/combat-engine/src/v2.ts with:
-  - sha256-counter-v1 RNG (exact TS port), or random.Random for statistical matrix
-  - attack roll ALWAYS drawn before the energy gate (exact parity with TS)
+  - sha256-counter-v1 RNG (exact TS port)
+  - attack roll ALWAYS drawn before the energy gate
   - Python // floor division on negatives
+  - full v2 event stream + sealed envelope checksum (canonicalJson port)
 
 See README.md.
 """
@@ -61,7 +62,6 @@ P = {
     "MAX_ACTIONS": 60,
 }
 
-# Secondary weights: const + STR/SPD/AGI/STA (design.md §5)
 SEC_WEIGHTS = {
     "qa": (20, 0, 5, 3, 1),
     "ha": (20, 8, -2, 0, 1),
@@ -84,7 +84,6 @@ ARCH: Dict[str, Tuple[int, int, int, int]] = {
     "Bruiser": (5, 2, 1, 4),
 }
 
-# 8 EQUIP entries (7 weapons + none). Modifiers from design.md §6.
 EQUIP: Dict[str, Dict[str, int]] = {
     "none": {},
     "sword": {"qa": 3, "ha": 3},
@@ -107,28 +106,75 @@ WEAPON_KIND = {
     "shield": "dagger",
 }
 
+REPLAY_VERSION = 1
+RULES_VERSION_V2 = "combat-v2"
+
 
 def clamp(lo: int, hi: int, v: int) -> int:
     return lo if v < lo else hi if v > hi else v
 
 
 def floor_div(a: int, b: int) -> int:
-    """Python // (already floor); kept as a named helper for TS parity docs."""
     return a // b
+
+
+# --- canonicalJson + checksum (port of @botore/replay) -----------------------
+def canonical_json(value: Any) -> str:
+    """Match packages/replay canonicalJson: sorted keys, JSON.stringify scalars."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        # JS JSON.stringify on integers has no trailing .0
+        if isinstance(value, float) and value.is_integer():
+            return str(int(value))
+        return json_number(value)
+    if isinstance(value, str):
+        return json_dumps_str(value)
+    if isinstance(value, list):
+        return "[" + ",".join(canonical_json(v) for v in value) + "]"
+    if isinstance(value, dict):
+        keys = sorted(value.keys())
+        parts = [f"{json_dumps_str(k)}:{canonical_json(value[k])}" for k in keys]
+        return "{" + ",".join(parts) + "}"
+    raise TypeError(f"canonical_json unsupported type: {type(value)}")
+
+
+def json_dumps_str(s: str) -> str:
+    # Match JSON.stringify for ordinary ASCII/unicode strings.
+    import json as _json
+
+    return _json.dumps(s, ensure_ascii=False)
+
+
+def json_number(n: float | int) -> str:
+    import json as _json
+
+    return _json.dumps(n)
+
+
+def sha256_hex(data: bytes) -> str:
+    return sha256(data).hexdigest()
+
+
+def compute_input_hash_v2(fighters: List[Dict[str, Any]]) -> str:
+    return sha256_hex(canonical_json(fighters).encode("utf-8"))
+
+
+def compute_checksum_v2(envelope: Dict[str, Any]) -> str:
+    return sha256_hex(canonical_json(envelope).encode("utf-8"))
 
 
 # --- sha256-counter-v1 (exact port of packages/rng) ---------------------------
 class Sha256CounterV1:
-    """Matches @botore/rng createSha256Rng + seedToKeyMaterial."""
-
     def __init__(self, seed_hex: str):
         if not all(c in "0123456789abcdef" for c in seed_hex) or not (
             16 <= len(seed_hex) <= 128
         ):
             raise ValueError(f"bad seed: {seed_hex[:16]}…")
         raw = bytes.fromhex(seed_hex)
-        key = sha256(raw).digest()  # 32 bytes
-        self.key = key
+        self.key = sha256(raw).digest()
         self.counter = 0
         self.draws = 0
 
@@ -149,23 +195,9 @@ class Sha256CounterV1:
                 return value % n
 
 
-class RandomAdapter:
-    """random.Random wrapper exposing next_int for statistical matrix runs."""
-
-    def __init__(self, seed: int):
-        import random
-
-        self._r = random.Random(seed)
-        self.draws = 0
-
-    def next_int(self, n: int) -> int:
-        self.draws += 1
-        return self._r.randrange(n)
-
-
 @dataclass
 class Core:
-    stre: int  # str is reserved
+    stre: int
     spd: int
     agi: int
     sta: int
@@ -284,22 +316,48 @@ def hard_bias(ha: int, qa: int) -> int:
     )
 
 
+def derived_max_energy(sta: int) -> int:
+    return P["ENERGY_BASE"] + P["ENERGY_PER_STA"] * sta
+
+
 RngFn = Callable[[int], int]
+
+
+def emit_status_changes(emit: Callable[[Dict[str, Any]], None], actor: Actor) -> None:
+    tired = is_tired(actor.energy, actor.max_energy)
+    if tired != actor.tired:
+        actor.tired = tired
+        emit(
+            {
+                "type": "status_changed",
+                "actor": actor.snap["characterId"],
+                "status": "tired",
+                "on": tired,
+            }
+        )
+    shaken_on = actor.shaken > 0
+    if shaken_on != actor.shaken_on:
+        actor.shaken_on = shaken_on
+        emit(
+            {
+                "type": "status_changed",
+                "actor": actor.snap["characterId"],
+                "status": "shaken",
+                "on": shaken_on,
+            }
+        )
 
 
 def simulate(
     attacker: Dict[str, Any],
     defender: Dict[str, Any],
     next_int: RngFn,
-    track_draws: Optional[List[int]] = None,
+    *,
+    battle_id: str = "b",
+    seed: str = "0" * 64,
+    emit_events: bool = False,
 ) -> Dict[str, Any]:
-    """Run one fight. next_int(n) -> [0, n). Returns outcome summary + finals."""
-
-    def draw(n: int) -> int:
-        v = next_int(n)
-        if track_draws is not None:
-            track_draws[0] += 1
-        return v
+    """Run one fight. When emit_events, builds full v2 stream + checksum."""
 
     def assert_consistent(f: Dict[str, Any]) -> Tuple[int, int, int]:
         sta = f["core"]["sta"]
@@ -313,11 +371,32 @@ def simulate(
 
     a_meta = assert_consistent(attacker)
     b_meta = assert_consistent(defender)
+    # maxEnergy is COMPUTED from core.sta (not copied from snapshot.energy).
     a = Actor(attacker, a_meta[0], a_meta[1], a_meta[2], attacker["hp"], attacker["energy"])
     b = Actor(defender, b_meta[0], b_meta[1], b_meta[2], defender["hp"], defender["energy"])
 
-    a.next_t = draw(P["OPENING_JITTER"])
-    b.next_t = draw(P["OPENING_JITTER"])
+    events: List[Dict[str, Any]] = []
+    seq = 0
+
+    def emit(ev: Dict[str, Any]) -> None:
+        nonlocal seq
+        if emit_events:
+            events.append({**ev, "seq": seq})
+            seq += 1
+
+    emit(
+        {
+            "type": "battle_started",
+            "attacker": attacker["characterId"],
+            "defender": defender["characterId"],
+            "rulesVersion": RULES_VERSION_V2,
+            "attackerMaxEnergy": a.max_energy,
+            "defenderMaxEnergy": b.max_energy,
+        }
+    )
+
+    a.next_t = next_int(P["OPENING_JITTER"])
+    b.next_t = next_int(P["OPENING_JITTER"])
     a.tired = is_tired(a.energy, a.max_energy)
     b.tired = is_tired(b.energy, b.max_energy)
     a.shaken_on = a.shaken > 0
@@ -334,9 +413,9 @@ def simulate(
         else:
             self, foe = a, b  # tie → attacker
 
+        emit({"type": "turn_started", "actor": self.snap["characterId"], "time": self.next_t})
         actions += 1
 
-        # Recover
         self.energy = min(
             self.max_energy,
             self.energy
@@ -346,13 +425,22 @@ def simulate(
         self.shaken = max(0, self.shaken - 1)
         tired_for_hit = is_tired(self.energy, self.max_energy)
 
-        # Attack choice — ALWAYS draw
         bias = hard_bias(self.snap["sec"]["ha"], self.snap["sec"]["qa"])
-        attack_roll = draw(100)
+        attack_roll = next_int(100)
         hard = self.energy >= P["COST_HARD"] and attack_roll < bias
+        attack = "hard" if hard else "quick"
 
         cost = P["COST_HARD"] if hard else P["COST_QUICK"]
         self.energy = max(0, self.energy - cost)
+        emit(
+            {
+                "type": "attack_selected",
+                "actor": self.snap["characterId"],
+                "attack": attack,
+                "energyAfter": self.energy,
+                "shakenAfter": self.shaken,
+            }
+        )
 
         ap_eff = (
             self.snap["sec"]["ap"]
@@ -366,25 +454,31 @@ def simulate(
             P["HIT_CEIL"],
             P["HIT_BASE"] + floor_div(ap_eff - avoid, 3) + hit_mod,
         )
-        hit_roll = draw(100)
+        hit_roll = next_int(100)
         if hit_roll >= hit_pct:
-            pass  # avoided
+            emit(
+                {
+                    "type": "avoided",
+                    "actor": foe.snap["characterId"],
+                    "by": "dodge" if hard else "reflex",
+                }
+            )
         else:
             base = (
                 P["DMG_BASE"] + floor_div(self.snap["sec"]["ha"], P["DMG_HA_DIV"])
                 if hard
                 else P["DMG_BASE"] + floor_div(self.snap["sec"]["qa"], P["DMG_QA_DIV"])
             )
-            dmg_roll = P["DMG_ROLL_BASE"] + draw(P["DMG_ROLL_SPAN"])
+            dmg_roll = P["DMG_ROLL_BASE"] + next_int(P["DMG_ROLL_SPAN"])
             dmg = floor_div(base * dmg_roll, 100)
             crit_chance = P["CRIT_BASE"] + floor_div(max(0, ap_eff), P["CRIT_AP_DIV"])
-            crit = draw(100) < crit_chance
+            crit = next_int(100) < crit_chance
             if crit:
                 dmg = floor_div(dmg * P["CRIT_MULT_NUM"], P["CRIT_MULT_DEN"])
             block_pct = clamp(
                 0, P["BLOCK_MAX"], floor_div(foe.snap["sec"]["bd"], P["BLOCK_BD_DIV"])
             )
-            blocked = draw(100) < block_pct
+            blocked = next_int(100) < block_pct
             if blocked:
                 dmg = floor_div(dmg * P["BLOCK_DMG_NUM"], P["BLOCK_DMG_DEN"])
                 foe.energy = max(0, foe.energy - P["COST_BLOCK"])
@@ -395,12 +489,28 @@ def simulate(
                     P["SHAKEN_CAP"],
                     foe.shaken + floor_div(dmg, P["SHAKEN_DMG_DIV"]),
                 )
+            emit(
+                {
+                    "type": "damage_applied",
+                    "target": foe.snap["characterId"],
+                    "amount": dmg,
+                    "targetHpAfter": foe.hp,
+                    "crit": crit,
+                    "blocked": blocked,
+                    "energyAfter": foe.energy,
+                    "shakenAfter": foe.shaken,
+                }
+            )
             if foe.hp == 0:
                 defeated = foe.snap["characterId"]
+                emit({"type": "character_defeated", "characterId": defeated})
 
         tempo = effective_tempo(self.base_tempo, self.energy, self.max_energy)
         delay = P["DELAY_HARD"] if hard else P["DELAY_QUICK"]
         self.next_t += floor_div(delay * 100, max(1, tempo))
+
+        emit_status_changes(emit, a)
+        emit_status_changes(emit, b)
 
     if defeated is not None:
         winner = (
@@ -410,6 +520,12 @@ def simulate(
         )
         reason: Literal["defeat", "action_limit_tiebreak"] = "defeat"
         winner_by_tb = None
+        outcome: Dict[str, Any] = {
+            "winner": winner,
+            "loser": defeated,
+            "reason": "defeat",
+        }
+        emit({"type": "battle_ended", "winner": winner, "reason": "defeat"})
     else:
         frac_a = floor_div(a.hp * 100, max(1, a.max_hp))
         frac_b = floor_div(b.hp * 100, max(1, b.max_hp))
@@ -421,8 +537,21 @@ def simulate(
             winner_by_tb = None
         winner = None
         reason = "action_limit_tiebreak"
+        outcome = {
+            "winner": None,
+            "loser": None,
+            "reason": "action_limit_tiebreak",
+            "winnerByTiebreak": winner_by_tb,
+        }
+        emit(
+            {
+                "type": "battle_ended",
+                "winner": winner_by_tb,
+                "reason": "action_limit_tiebreak",
+            }
+        )
 
-    return {
+    out: Dict[str, Any] = {
         "winner": winner,
         "winnerByTiebreak": winner_by_tb,
         "actions": actions,
@@ -431,44 +560,83 @@ def simulate(
         "enA": a.energy,
         "enB": b.energy,
         "reason": reason,
-        "drawCount": track_draws[0] if track_draws is not None else None,
+        "attackerMaxEnergy": a.max_energy,
+        "defenderMaxEnergy": b.max_energy,
     }
+
+    if emit_events:
+        fighters = [attacker, defender]
+        input_hash = compute_input_hash_v2(fighters)
+        envelope = {
+            "replayVersion": REPLAY_VERSION,
+            "rulesVersion": RULES_VERSION_V2,
+            "battleId": battle_id,
+            "seed": seed,
+            "inputHash": input_hash,
+            "fighters": fighters,
+            "events": events,
+            "outcome": outcome,
+        }
+        checksum = compute_checksum_v2(envelope)
+        out["events"] = events
+        out["checksum"] = checksum
+        out["inputHash"] = input_hash
+        out["outcome"] = outcome
+
+    return out
 
 
 def simulate_sha256(
-    attacker: Dict[str, Any], defender: Dict[str, Any], seed_hex: str
+    attacker: Dict[str, Any],
+    defender: Dict[str, Any],
+    seed_hex: str,
+    *,
+    battle_id: str = "b",
+    emit_events: bool = True,
 ) -> Dict[str, Any]:
     rng = Sha256CounterV1(seed_hex)
-    draws = [0]
-
-    def next_int(n: int) -> int:
-        return rng.next_int(n)
-
-    # Prefer rng.draws (includes rejection retries) over wrapper count.
-    out = simulate(attacker, defender, next_int)
+    out = simulate(
+        attacker,
+        defender,
+        rng.next_int,
+        battle_id=battle_id,
+        seed=seed_hex,
+        emit_events=emit_events,
+    )
     out["drawCount"] = rng.draws
     return out
 
 
-def matrix_cell(
-    name_a: str, name_b: str, n: int, seed0: int = 1
-) -> Dict[str, Any]:
-    """Statistical matrix cell using random.Random (not sha256)."""
+def matrix_cell_seed(key: str) -> int:
+    """Stable per-cell seed0 from sha256(key) — never Python's randomised hash()."""
+    return int.from_bytes(sha256(key.encode("utf-8")).digest()[:4], "big")
+
+
+def matrix_fight_seed(key: str, i: int) -> str:
+    """Per-fight hex seed shared by Python generator and the TS engine test."""
+    return sha256(f"botore/matrix/v2/{key}/{i}".encode("utf-8")).hexdigest()
+
+
+def matrix_cell(name_a: str, name_b: str, n: int, key: Optional[str] = None) -> Dict[str, Any]:
+    """
+    Statistical matrix cell using sha256-counter-v1 with deterministic seeds.
+    Same seeds as the TS engine matrix test (matrix_fight_seed).
+    """
+    cell_key = key or f"{name_a}|{name_b}"
     a = make_archetype(name_a, character_id="a")
     b = make_archetype(name_b, character_id="b")
     wins = 0
     lengths: List[int] = []
     timeouts = 0
     for i in range(n):
-        # Alternate nominal attacker by swapping on odd i (matches classic sim).
         if i % 2 == 0:
             att, dfn = a, b
             a_is_att = True
         else:
             att, dfn = b, a
             a_is_att = False
-        rng = RandomAdapter(seed0 + i * 9973)
-        res = simulate(att, dfn, rng.next_int)
+        seed = matrix_fight_seed(cell_key, i)
+        res = simulate_sha256(att, dfn, seed, battle_id=f"m-{i}", emit_events=False)
         lengths.append(res["actions"])
         if res["reason"] == "action_limit_tiebreak":
             timeouts += 1
@@ -490,13 +658,13 @@ def matrix_cell(
         "median": median,
         "timeoutPct": round(100.0 * timeouts / n, 4),
         "n": n,
+        "seedScheme": "sha256(botore/matrix/v2/{key}/{i})",
     }
 
 
 if __name__ == "__main__":
-    # Self-check: golden RNG vector from packages/rng
     key = bytes([7] * 32)
-    # Direct key path (bypass seed hash): exercise counter only
+
     class _K(Sha256CounterV1):
         def __init__(self):
             self.key = key
@@ -509,4 +677,10 @@ if __name__ == "__main__":
     bal = make_archetype("Balanced", "sword")
     assert bal["sec"]["qa"] == 50 and bal["sec"]["ha"] == 44
     assert bal["hp"] == 43 and bal["energy"] == 56
+    # maxEnergy computed, not copied
+    res = simulate_sha256(bal, make_archetype("Brute"), "aabbccdd" * 4, battle_id="t")
+    assert res["attackerMaxEnergy"] == derived_max_energy(3)
+    assert isinstance(res["events"], list) and res["events"][0]["type"] == "battle_started"
+    assert res["events"][0]["attackerMaxEnergy"] == derived_max_energy(3)
+    assert len(res["checksum"]) == 64
     print("sim.py self-check OK")

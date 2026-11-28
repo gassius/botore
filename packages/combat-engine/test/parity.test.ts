@@ -1,10 +1,10 @@
-import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import { createSha256Rng, seedToKeyMaterial } from '@botore/rng';
-import { type FighterSnapshotV2 } from '@botore/replay';
+import { type BattleEventV2, type BattleOutcome, type FighterSnapshotV2 } from '@botore/replay';
 import {
   COMBAT_V2,
   derivedMaxEnergy,
@@ -34,6 +34,9 @@ interface ParityCase {
     drawCount: number;
     attackerMaxEnergy: number;
     defenderMaxEnergy: number;
+    events: BattleEventV2[];
+    checksum: string;
+    outcome: BattleOutcome;
   };
 }
 
@@ -54,6 +57,8 @@ interface MatrixCell {
 interface MatrixFixture {
   version: number;
   n: number;
+  rng: string;
+  seedScheme: string;
   cells: Record<string, MatrixCell>;
 }
 
@@ -106,40 +111,63 @@ function makeArchetype(name: string, characterId: string): FighterSnapshotV2 {
   };
 }
 
-/** Mulberry32 — deterministic PRNG for statistical matrix (matches Python random.Random? NO —
- *  TS matrix reimplements fight loop with sha256 would diverge. For AC6 we compare win% to
- *  the committed Python random.Random reference using a TS port of the same fight rules with
- *  an injectable nextInt. */
-function mulberry32(seed: number): () => number {
-  let t = seed >>> 0;
-  return () => {
-    t = (t + 0x6d2b79f5) >>> 0;
-    let r = Math.imul(t ^ (t >>> 15), 1 | t);
-    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
-    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
-  };
+/** Match scripts/combat-v2-parity/sim.py matrix_fight_seed. */
+function matrixFightSeed(key: string, i: number): string {
+  return createHash('sha256').update(`botore/matrix/v2/${key}/${i}`, 'utf8').digest('hex');
 }
 
-/**
- * Python `random.Random` is not Mulberry32. For exact statistical AC we need either
- * to call Python or port random.Random. The committed matrix-v2.json is the reference;
- * the TS matrix test uses a local nextInt adapter that mirrors sim.py's RandomAdapter
- * via a subprocess when available, otherwise a pure-TS reimplementation of the fight
- * with a fixed LCG that is ONLY used for the reduced CI check against the reference
- * winPct bands (not seed-exact).
- *
- * Practical approach: run the real engine with sha256 for reduced sample is WRONG for
- * winPct vs random.Random reference. Instead, inline a minimal Python-compatible
- * Random port (CPython 3.x MT19937 is heavy). Spec allows reduced n=2000 ±4pp in CI
- * using the same random.Random — so we shell out to sim.py for the matrix cell when
- * python3 is present; otherwise skip the statistical comparison and only check fixture shape.
- */
 function loadParity(): ParityFixture {
   return JSON.parse(readFileSync(join(FIXTURES, 'parity-v2.json'), 'utf8')) as ParityFixture;
 }
 
 function loadMatrix(): MatrixFixture {
   return JSON.parse(readFileSync(join(FIXTURES, 'matrix-v2.json'), 'utf8')) as MatrixFixture;
+}
+
+function runMatrixCell(
+  nameA: string,
+  nameB: string,
+  key: string,
+  n: number,
+): { winPct: number; median: number; timeoutPct: number } {
+  const a = makeArchetype(nameA, 'a');
+  const b = makeArchetype(nameB, 'b');
+  let wins = 0;
+  const lengths: number[] = [];
+  let timeouts = 0;
+  for (let i = 0; i < n; i++) {
+    const aIsAtt = i % 2 === 0;
+    const att = aIsAtt ? a : b;
+    const dfn = aIsAtt ? b : a;
+    const seed = matrixFightSeed(key, i);
+    const result = simulateBattleV2Full({
+      battleId: `m-${i}`,
+      seed,
+      attacker: att,
+      defender: dfn,
+      rng: createSha256Rng(seedToKeyMaterial(seed)),
+    });
+    lengths.push(result.actions);
+    let w: string | null;
+    if (result.replay.outcome.reason === 'action_limit_tiebreak') {
+      timeouts += 1;
+      w = result.replay.outcome.winnerByTiebreak;
+    } else {
+      w = result.replay.outcome.winner;
+    }
+    if (w === null) continue;
+    if (aIsAtt) {
+      if (w === att.characterId) wins += 1;
+    } else if (w === dfn.characterId) {
+      wins += 1;
+    }
+  }
+  lengths.sort((x, y) => x - y);
+  return {
+    winPct: Math.round((1_000_000 * wins) / n) / 10_000,
+    median: lengths[Math.floor(lengths.length / 2)]!,
+    timeoutPct: Math.round((1_000_000 * timeouts) / n) / 10_000,
+  };
 }
 
 describe('combat v2 — exact seed parity', () => {
@@ -151,7 +179,7 @@ describe('combat v2 — exact seed parity', () => {
     expect(fixture.rulesVersion).toBe('combat-v2');
   });
 
-  it('every case matches exactly (0 mismatches)', () => {
+  it('every case matches exactly on events + checksum (0 mismatches)', () => {
     const mismatches: string[] = [];
     for (const c of fixture.cases) {
       const result = simulateBattleV2Full({
@@ -162,38 +190,53 @@ describe('combat v2 — exact seed parity', () => {
         rng: createSha256Rng(seedToKeyMaterial(c.seed)),
       });
       const exp = c.expected;
-      const winner =
-        result.replay.outcome.reason === 'defeat' ? result.replay.outcome.winner : null;
-      const winnerByTiebreak =
-        result.replay.outcome.reason === 'action_limit_tiebreak'
-          ? result.replay.outcome.winnerByTiebreak
-          : null;
       const started = result.replay.events.find((e) => e.type === 'battle_started');
-      const got = {
-        winner,
-        winnerByTiebreak,
-        actions: result.actions,
-        hpA: result.hpA,
-        hpB: result.hpB,
-        enA: result.enA,
-        enB: result.enB,
-        reason: result.replay.outcome.reason,
-        drawCount: result.drawCount,
-        attackerMaxEnergy: started?.type === 'battle_started' ? started.attackerMaxEnergy : -1,
-        defenderMaxEnergy: started?.type === 'battle_started' ? started.defenderMaxEnergy : -1,
-      };
-      for (const key of Object.keys(exp) as (keyof typeof exp)[]) {
-        if (got[key] !== exp[key]) {
-          mismatches.push(`${c.id} ${c.label} ${key}: got ${got[key]} expected ${exp[key]}`);
-          break;
-        }
+      if (started?.type !== 'battle_started') {
+        mismatches.push(`${c.id} missing battle_started`);
+        continue;
+      }
+      // maxEnergy must be computed from core.sta, not copied from snapshot.energy.
+      expect(started.attackerMaxEnergy).toBe(derivedMaxEnergy(c.attacker.core.sta));
+      expect(started.defenderMaxEnergy).toBe(derivedMaxEnergy(c.defender.core.sta));
+      expect(started.attackerMaxEnergy).toBe(exp.attackerMaxEnergy);
+      expect(started.defenderMaxEnergy).toBe(exp.defenderMaxEnergy);
+
+      if (result.actions !== exp.actions) {
+        mismatches.push(`${c.id} actions: ${result.actions} vs ${exp.actions}`);
+        continue;
+      }
+      if (result.drawCount !== exp.drawCount) {
+        mismatches.push(`${c.id} drawCount: ${result.drawCount} vs ${exp.drawCount}`);
+        continue;
+      }
+      if (result.hpA !== exp.hpA || result.hpB !== exp.hpB) {
+        mismatches.push(`${c.id} hp`);
+        continue;
+      }
+      if (result.enA !== exp.enA || result.enB !== exp.enB) {
+        mismatches.push(`${c.id} energy`);
+        continue;
+      }
+      try {
+        expect(result.replay.events).toEqual(exp.events);
+      } catch {
+        mismatches.push(`${c.id} events`);
+        continue;
+      }
+      if (result.replay.checksum !== exp.checksum) {
+        mismatches.push(`${c.id} checksum: ${result.replay.checksum} vs ${exp.checksum}`);
+        continue;
+      }
+      try {
+        expect(result.replay.outcome).toEqual(exp.outcome);
+      } catch {
+        mismatches.push(`${c.id} outcome`);
       }
     }
     expect(mismatches).toEqual([]);
   });
 
   it('HUD after-fields on emitted events match engine state', () => {
-    // Spot-check first 40 cases: reconstruct meters from events and compare to finals.
     for (const c of fixture.cases.slice(0, 40)) {
       const result = simulateBattleV2Full({
         battleId: c.id,
@@ -202,104 +245,57 @@ describe('combat v2 — exact seed parity', () => {
         defender: c.defender,
         rng: createSha256Rng(seedToKeyMaterial(c.seed)),
       });
-      const started = result.replay.events.find((e) => e.type === 'battle_started');
-      expect(started?.type).toBe('battle_started');
-      if (started?.type === 'battle_started') {
-        expect(started.attackerMaxEnergy).toBe(c.attacker.energy);
-        expect(started.defenderMaxEnergy).toBe(c.defender.energy);
-      }
-
-      const energy = new Map<string, number>([
-        [c.attacker.characterId, c.attacker.energy],
-        [c.defender.characterId, c.defender.energy],
-      ]);
-      const shaken = new Map<string, number>([
-        [c.attacker.characterId, 0],
-        [c.defender.characterId, 0],
-      ]);
-
       for (const e of result.replay.events) {
         if (e.type === 'attack_selected') {
-          expect(e.energyAfter).toBeTypeOf('number');
-          expect(e.shakenAfter).toBeTypeOf('number');
+          expect(Number.isInteger(e.energyAfter)).toBe(true);
+          expect(Number.isInteger(e.shakenAfter)).toBe(true);
           expect(e.shakenAfter).toBeGreaterThanOrEqual(0);
           expect(e.shakenAfter).toBeLessThanOrEqual(COMBAT_V2.SHAKEN_CAP);
-          energy.set(e.actor, e.energyAfter);
-          shaken.set(e.actor, e.shakenAfter);
         }
         if (e.type === 'damage_applied') {
-          expect(e.energyAfter).toBeTypeOf('number');
-          expect(e.shakenAfter).toBeTypeOf('number');
+          expect(Number.isInteger(e.energyAfter)).toBe(true);
+          expect(Number.isInteger(e.shakenAfter)).toBe(true);
           expect(e.shakenAfter).toBeGreaterThanOrEqual(0);
           expect(e.shakenAfter).toBeLessThanOrEqual(COMBAT_V2.SHAKEN_CAP);
-          energy.set(e.target, e.energyAfter);
-          shaken.set(e.target, e.shakenAfter);
         }
       }
-
-      expect(energy.get(c.attacker.characterId)).toBe(result.enA);
-      expect(energy.get(c.defender.characterId)).toBe(result.enB);
+      expect(result.replay.events).toEqual(c.expected.events);
+      expect(result.replay.checksum).toBe(c.expected.checksum);
     }
   });
 });
 
-describe('combat v2 — statistical matrix', () => {
+describe('combat v2 — statistical matrix (TS engine)', () => {
   const matrix = loadMatrix();
 
-  it('matrix-v2.json is present with 20k reference cells', () => {
+  it('matrix-v2.json is present with 20k sha256-seeded cells', () => {
     expect(matrix.n).toBe(20_000);
+    expect(matrix.rng).toBe('sha256-counter-v1');
+    expect(matrix.seedScheme).toBe('sha256(botore/matrix/v2/{key}/{i})');
     expect(Object.keys(matrix.cells).length).toBe(90);
   });
 
-  it('reduced matrix (n=2000) within ±4 pp of reference', () => {
-    // Shell out to Python sim for random.Random cells (same generator as the fixture).
-    const script = `
-import json, sys
-sys.path.insert(0, ${JSON.stringify(join(HERE, '../../../scripts/combat-v2-parity'))})
-from sim import matrix_cell, ARCH
-names = list(ARCH.keys())
-ref = json.load(open(${JSON.stringify(join(FIXTURES, 'matrix-v2.json'))}))
-errs = []
-medians = []
-timeouts = []
-# Sample a diagonal-ish subset for speed in CI (all 90 at n=2000 is ~10s)
-keys = list(ref['cells'].keys())
-for key in keys:
-    a, b = key.split('|')
-    cell = matrix_cell(a, b, n=2000, seed0=hash(key) & 0xFFFFFFFF)
-    ref_pct = ref['cells'][key]['winPct']
-    if abs(cell['winPct'] - ref_pct) > 4.0:
-        errs.append(f"{key}: {cell['winPct']} vs {ref_pct}")
-    medians.append(cell['median'])
-    timeouts.append(cell['timeoutPct'])
-print(json.dumps({"errs": errs, "medianMean": sum(medians)/len(medians), "timeoutMax": max(timeouts)}))
-`;
-    const res = spawnSync('python3', ['-c', script], {
-      encoding: 'utf8',
-      cwd: join(HERE, '../../..'),
-      timeout: 120_000,
-    });
-    if (res.status !== 0) {
-      // python unavailable — shape-only already checked
-      expect(res.status).toBe(0);
-      return;
+  it('reduced matrix (n=2000) within ±4 pp of reference via TS engine', () => {
+    const errs: string[] = [];
+    const medians: number[] = [];
+    const timeouts: number[] = [];
+    for (const [key, ref] of Object.entries(matrix.cells)) {
+      const [a, b] = key.split('|') as [string, string];
+      const cell = runMatrixCell(a, b, key, 2000);
+      if (Math.abs(cell.winPct - ref.winPct) > 4.0) {
+        errs.push(`${key}: ${cell.winPct} vs ${ref.winPct}`);
+      }
+      medians.push(cell.median);
+      timeouts.push(cell.timeoutPct);
     }
-    const out = JSON.parse(res.stdout.trim()) as {
-      errs: string[];
-      medianMean: number;
-      timeoutMax: number;
-    };
-    expect(out.errs).toEqual([]);
-    expect(out.timeoutMax).toBeLessThan(1);
-    expect(out.medianMean).toBeGreaterThanOrEqual(14);
-    expect(out.medianMean).toBeLessThanOrEqual(24);
-  }, 120_000);
+    expect(errs).toEqual([]);
+    expect(Math.max(...timeouts)).toBeLessThan(1);
+    const mean = medians.reduce((x, y) => x + y, 0) / medians.length;
+    expect(mean).toBeGreaterThanOrEqual(14);
+    expect(mean).toBeLessThanOrEqual(24);
+  }, 300_000);
 
-  it('matrix full (n=20000) within ±1.5 pp — opt-in', () => {
-    // Only runs when filtered: `pnpm --filter @botore/combat-engine run parity:matrix`
-    // Default suite skips via naming; this test always runs but uses the committed
-    // reference self-consistency (median/timeout bands) without re-simulating 1.8M fights
-    // unless FULL_MATRIX=1.
+  it('matrix full (n=20000) within ±1.5 pp via TS engine — opt-in FULL_MATRIX=1', () => {
     if (process.env['FULL_MATRIX'] !== '1') {
       const medians = Object.values(matrix.cells).map((c) => c.median);
       const mean = medians.reduce((a, b) => a + b, 0) / medians.length;
@@ -311,28 +307,14 @@ print(json.dumps({"errs": errs, "medianMean": sum(medians)/len(medians), "timeou
       }
       return;
     }
-    const script = `
-import json, sys
-sys.path.insert(0, ${JSON.stringify(join(HERE, '../../../scripts/combat-v2-parity'))})
-from sim import matrix_cell
-ref = json.load(open(${JSON.stringify(join(FIXTURES, 'matrix-v2.json'))}))
-errs = []
-for key, ref_cell in ref['cells'].items():
-    a, b = key.split('|')
-    cell = matrix_cell(a, b, n=20000, seed0=hash(key) & 0xFFFFFFFF)
-    if abs(cell['winPct'] - ref_cell['winPct']) > 1.5:
-        errs.append(f"{key}: {cell['winPct']} vs {ref_cell['winPct']}")
-print(json.dumps(errs))
-`;
-    const res = spawnSync('python3', ['-c', script], {
-      encoding: 'utf8',
-      timeout: 600_000,
-    });
-    expect(res.status).toBe(0);
-    expect(JSON.parse(res.stdout.trim())).toEqual([]);
+    const errs: string[] = [];
+    for (const [key, ref] of Object.entries(matrix.cells)) {
+      const [a, b] = key.split('|') as [string, string];
+      const cell = runMatrixCell(a, b, key, 20_000);
+      if (Math.abs(cell.winPct - ref.winPct) > 1.5) {
+        errs.push(`${key}: ${cell.winPct} vs ${ref.winPct}`);
+      }
+    }
+    expect(errs).toEqual([]);
   }, 600_000);
 });
-
-// Keep makeArchetype referenced for potential local matrix ports.
-void makeArchetype;
-void mulberry32;
