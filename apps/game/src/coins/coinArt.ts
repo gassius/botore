@@ -6,9 +6,11 @@
  * same pattern as `shapeThumbnails.ts`.
  */
 import type { ImageSourcePropType } from 'react-native';
-import coin16 from '../../assets/coins/coin-16pt@3x.png';
-import coin20 from '../../assets/coins/coin-20pt@3x.png';
-import coin24 from '../../assets/coins/coin-24pt@3x.png';
+// Import base names — Metro treats `@3x` as a density suffix and resolves
+// `coin-16pt@3x.png` to a missing `coin-16pt.png` (same pattern as frost-kit).
+import coin16 from '../../assets/coins/coin-16pt.png';
+import coin20 from '../../assets/coins/coin-20pt.png';
+import coin24 from '../../assets/coins/coin-24pt.png';
 
 export type CoinIconSize = 16 | 20 | 24;
 

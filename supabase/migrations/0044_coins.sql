@@ -9,6 +9,22 @@
 -- unused callable surface.
 -- Carlos yes required before merge (new migration).
 
+-- Drop any leftover spend helper from earlier drafts (name may be absent).
+do $$
+declare
+  r record;
+begin
+  for r in
+    select p.oid::regprocedure as sig
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.proname = 'spend_coins'
+  loop
+    execute format('drop function %s', r.sig);
+  end loop;
+end $$;
+
 -- ---------------------------------------------------------------------------
 -- Config (award/spend amounts — no literals in app or award SQL)
 -- ---------------------------------------------------------------------------
@@ -77,10 +93,41 @@ create table if not exists public.coin_ledger (
 comment on table public.coin_ledger is
   'Coins: append-only award/spend ledger. unique(account_id, ref_key) is the idempotency guard.';
 
-create rule coin_ledger_no_update as
-    on update to public.coin_ledger do instead nothing;
-create rule coin_ledger_no_delete as
-    on delete to public.coin_ledger do instead nothing;
+-- Append-only via BEFORE triggers that RAISE (not RULES).
+-- CREATE RULE … ON UPDATE/DELETE makes INSERT … ON CONFLICT illegal (0A000),
+-- which breaks seed when coin_start_grant_on_account → coin_apply runs.
+drop rule if exists coin_ledger_no_update on public.coin_ledger;
+drop rule if exists coin_ledger_no_delete on public.coin_ledger;
+
+create or replace function public.coin_ledger_append_only()
+returns trigger
+language plpgsql
+as $$
+begin
+  raise exception 'coin_ledger is append-only'
+    using errcode = 'P0001';
+end;
+$$;
+
+comment on function public.coin_ledger_append_only() is
+  'Coins: reject UPDATE/DELETE on coin_ledger (append-only).';
+
+drop trigger if exists coin_ledger_no_update on public.coin_ledger;
+drop trigger if exists coin_ledger_no_delete on public.coin_ledger;
+
+create trigger coin_ledger_no_update
+  before update on public.coin_ledger
+  for each row
+  execute function public.coin_ledger_append_only();
+
+create trigger coin_ledger_no_delete
+  before delete on public.coin_ledger
+  for each row
+  execute function public.coin_ledger_append_only();
+
+revoke all on function public.coin_ledger_append_only() from public;
+revoke all on function public.coin_ledger_append_only() from anon;
+revoke all on function public.coin_ledger_append_only() from authenticated;
 
 alter table public.coin_ledger enable row level security;
 
@@ -288,8 +335,17 @@ declare
     v_rule text;
     v_reason text;
     v_amount integer;
+    v_is_npc boolean;
 begin
     if new.reason is distinct from 'battle' or new.battle_id is null then
+        return new;
+    end if;
+
+    -- Attacker-only awards: never grant coins to NPC / defender accounts.
+    select coalesce(is_npc, false) into v_is_npc
+      from public.accounts
+     where id = new.account_id;
+    if coalesce(v_is_npc, false) then
         return new;
     end if;
 

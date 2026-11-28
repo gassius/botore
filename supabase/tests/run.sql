@@ -5089,16 +5089,19 @@ declare
   v_ledger_before int;
   v_bal_before bigint;
 begin
-  -- Backfill: every non-NPC has migration_grant / 200 (or more if fights ran earlier)
+  -- Seed accounts (post-migration) get start_grant; pre-existing get migration_grant.
   select count(*) into v_count
     from public.accounts a
    where coalesce(a.is_npc, false) = false
      and not exists (
        select 1 from public.coin_ledger cl
-        where cl.account_id = a.id and cl.reason = 'migration_grant'
-          and cl.ref_key = 'migration-0044'
+        where cl.account_id = a.id
+          and (
+            (cl.reason = 'migration_grant' and cl.ref_key = 'migration-0044')
+            or (cl.reason = 'start_grant' and cl.ref_key = 'start')
+          )
      );
-  perform tests.assert(v_count = 0, '0044 every non-NPC has migration_grant');
+  perform tests.assert(v_count = 0, '0044 every non-NPC has start or migration grant');
 
   select count(*) into v_count
     from public.accounts a
@@ -5110,15 +5113,15 @@ begin
   select balance into v_bal from public.player_coins where account_id = v_dev;
   perform tests.assert(v_bal >= 200, '0044 dev account balance >= 200');
 
-  -- Re-running backfill is a no-op
+  -- Re-applying the same start_grant ref_key is a no-op (idempotent)
   v_bal_before := v_bal;
   select count(*) into v_ledger_before from public.coin_ledger where account_id = v_dev;
-  perform public.coin_apply(v_dev, 200, 'migration_grant', 'migration-0044', null);
+  perform public.coin_apply(v_dev, 200, 'start_grant', 'start', null);
   select balance into v_bal from public.player_coins where account_id = v_dev;
-  perform tests.assert(v_bal = v_bal_before, '0044 re-backfill no-op balance');
+  perform tests.assert(v_bal = v_bal_before, '0044 re-start_grant no-op balance');
   select count(*) into v_count from public.coin_ledger where account_id = v_dev;
-  perform tests.assert(v_count = v_ledger_before, '0044 re-backfill no-op ledger');
-  raise notice 'TEST-OK coins backfill + idempotent migration_grant';
+  perform tests.assert(v_count = v_ledger_before, '0044 re-start_grant no-op ledger');
+  raise notice 'TEST-OK coins start/migration grant + idempotent apply';
 
   -- New account start_grant; honour changed coin_rules.start_grant
   select amount into v_orig_start from public.coin_rules where rule_key = 'start_grant';
@@ -5334,23 +5337,44 @@ begin
   reset role;
   raise notice 'TEST-OK coins RLS + service-only helpers';
 
-  -- Append-only + negative balance raise
+  -- Append-only (BEFORE UPDATE/DELETE triggers RAISE) + negative balance raise
   select delta into v_amount
     from public.coin_ledger
-   where account_id = v_dev and ref_key = 'migration-0044';
-  update public.coin_ledger set delta = delta + 1 where account_id = v_dev and ref_key = 'migration-0044';
+   where account_id = v_dev and ref_key = 'start';
+  begin
+    update public.coin_ledger set delta = delta + 1
+     where account_id = v_dev and ref_key = 'start';
+  exception when others then
+    null;
+  end;
   perform tests.assert(
     (select delta from public.coin_ledger
-      where account_id = v_dev and ref_key = 'migration-0044') = v_amount,
-    '0044 coin_ledger update is no-op'
+      where account_id = v_dev and ref_key = 'start') = v_amount,
+    '0044 coin_ledger update blocked'
   );
-  delete from public.coin_ledger where account_id = v_dev and ref_key = 'migration-0044';
+  begin
+    delete from public.coin_ledger
+     where account_id = v_dev and ref_key = 'start';
+  exception when others then
+    null;
+  end;
   perform tests.assert(
     exists (
       select 1 from public.coin_ledger
-       where account_id = v_dev and ref_key = 'migration-0044'
+       where account_id = v_dev and ref_key = 'start'
     ),
-    '0044 coin_ledger delete is no-op'
+    '0044 coin_ledger delete blocked'
+  );
+
+  begin
+    perform public.coin_apply(v_dev, -1000000, 'spend', 'neg-balance-test', null);
+    raise exception '0044 FAIL: negative balance allowed';
+  exception when others then
+    if position('0044 FAIL:' in sqlerrm) > 0 then raise; end if;
+  end;
+  perform tests.assert(
+    (select balance from public.player_coins where account_id = v_dev) >= 200,
+    '0044 balance unchanged after negative attempt'
   );
 
   raise notice 'TEST-OK coins ledger append-only + no negative balance';
