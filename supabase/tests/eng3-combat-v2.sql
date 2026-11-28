@@ -668,6 +668,28 @@ begin
   );
   perform tests.assert(v_persist->>'code' = 'invalid_rules_version', 'unknown rules version');
 
+  -- B2: remove eng3 fixtures so post-run.sql smoke still sees seed shape
+  -- (3 opponents; 1 admin_players_overview row for the seed account).
+  delete from public.bot_loadout_versions where character_id = 'opp-v1-only';
+  delete from public.character_build_versions where character_id = 'opp-v1-only';
+  delete from public.characters where character_id = 'opp-v1-only';
+  if v_cid is not null then
+    delete from public.bot_loadout_versions where character_id = v_cid;
+    delete from public.character_build_versions where character_id = v_cid;
+    delete from public.characters where character_id = v_cid;
+  end if;
+  perform tests.assert(
+    not exists (select 1 from public.characters where character_id = 'opp-v1-only'),
+    'opp-v1-only fixture removed'
+  );
+  perform tests.assert(
+    (
+      select count(*) from public.characters
+       where account_id = v_account and is_opponent = false
+    ) = 1,
+    'seed account has only player-hero after eng3 cleanup'
+  );
+
   -- leave flag on v1
   perform public.set_active_rules_version('combat-v1');
   update public.fight_allowances set used_at = null where account_id = v_account and utc_day = v_day;
