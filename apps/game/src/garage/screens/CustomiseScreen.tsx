@@ -34,14 +34,8 @@ import {
   BOT_NAME_INPUT_IME_PROPS,
   clampBotNameDraft,
 } from '../customise/botNameInput';
-import {
-  CustomiseStatsPanel,
-  DEFAULT_FREE_POINTS,
-  equipmentSecProfile,
-  previewFighterV2,
-  rankStatDeltas,
-  SEC_ORDER,
-} from '../../attributes';
+import type { CoreAttributes, SecondaryAttributes } from '@botore/domain';
+import { CustomiseStatsPanel } from '../../attributes';
 import {
   CUSTOMISE_BOT_SIZE,
   CUSTOMISE_SLOTS,
@@ -92,6 +86,9 @@ export function CustomiseScreen(props: {
   const [equipFlash, setEquipFlash] = useState(false);
   /** B3: chips + stats panel only when fightRulesVersion is combat-v2. */
   const [showV2Stats, setShowV2Stats] = useState(() => isDesignCaptureEnabled());
+  /** Server snapshot for the equipped loadout (free + quirk included). */
+  const [serverCore, setServerCore] = useState<CoreAttributes | null>(null);
+  const [serverSec, setServerSec] = useState<SecondaryAttributes | null>(null);
   const showConfirmPurchase =
     isDesignCaptureEnabled() && customiseCaptureScenario === 'confirm-purchase';
   const showUnaffordable = isDesignCaptureEnabled() && customiseCaptureScenario === 'unaffordable';
@@ -132,21 +129,28 @@ export function CustomiseScreen(props: {
   }, [loadout.displayName, nameEditing, nameDirty]);
 
   useEffect(() => {
-    if (isDesignCaptureEnabled()) {
-      setShowV2Stats(true);
-      return;
-    }
     const characterId = loadout.characterId;
     if (!characterId || loadout.hydration !== 'ready') return;
     let cancelled = false;
     void getFighterAttributes(characterId).then((r) => {
       if (cancelled) return;
-      setShowV2Stats(r.ok && r.fightRulesVersion === 'combat-' + 'v2');
+      if (isDesignCaptureEnabled()) {
+        setShowV2Stats(true);
+      } else {
+        setShowV2Stats(r.ok && r.fightRulesVersion === 'combat-' + 'v2');
+      }
+      if (r.ok) {
+        setServerCore(r.core);
+        setServerSec(r.sec);
+      } else {
+        setServerCore(null);
+        setServerSec(null);
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [getFighterAttributes, loadout.characterId, loadout.hydration]);
+  }, [getFighterAttributes, loadout.characterId, loadout.hydration, loadout.confirmedLoadout]);
 
   const clearEquipFlash = () => {
     if (equipFlashTimer.current) {
@@ -421,12 +425,6 @@ export function CustomiseScreen(props: {
   const slotLabel = CUSTOMISE_SLOTS.find((s) => s.id === tab)?.label ?? 'Parts';
 
   const confirmed = loadout.confirmedLoadout;
-  const freePoints = DEFAULT_FREE_POINTS;
-  const statsFrame = {
-    head: preview?.head ?? confirmed?.head ?? 'head-visor',
-    body: preview?.body ?? confirmed?.body ?? 'body-chassis',
-    legs: preview?.legs ?? confirmed?.legs ?? 'legs-stock',
-  };
   const statsWeapon = preview?.weapon ?? confirmed?.weapon ?? 'weapon-sword';
   const statsArms = preview?.arms ?? confirmed?.arms ?? 'arms-stock';
   const equippedPartId =
@@ -454,37 +452,10 @@ export function CustomiseScreen(props: {
           ? (PROOF_SHAPES[tab].find((s) => s.partId === equippedPartId)?.label ?? tab)
           : tab;
   const statsMode = tab === 'head' || tab === 'body' || tab === 'legs' ? 'core' : 'secondaries';
-  const showStatsPanel = showV2Stats && tab !== 'paint' && Boolean(preview && confirmed);
+  const showStatsPanel =
+    showV2Stats && tab !== 'paint' && Boolean(preview && confirmed && serverCore && serverSec);
 
-  const purchaseBefore = previewFighterV2({
-    free: freePoints,
-    frame: {
-      head: confirmed?.head ?? 'head-visor',
-      body: confirmed?.body ?? 'body-chassis',
-      legs: confirmed?.legs ?? 'legs-stock',
-    },
-    equipment: {
-      weapon: confirmed?.weapon ?? 'weapon-sword',
-      arms: confirmed?.arms ?? 'arms-stock',
-    },
-  });
-  const purchaseAfterWeapon = 'weapon-axe';
-  const purchaseAfter = previewFighterV2({
-    free: freePoints,
-    frame: {
-      head: confirmed?.head ?? 'head-visor',
-      body: confirmed?.body ?? 'body-chassis',
-      legs: confirmed?.legs ?? 'legs-stock',
-    },
-    equipment: {
-      weapon: purchaseAfterWeapon,
-      arms: confirmed?.arms ?? 'arms-stock',
-    },
-  });
-  const purchaseChips = rankStatDeltas(equipmentSecProfile(purchaseAfterWeapon), SEC_ORDER).slice(
-    0,
-    4,
-  );
+  // Confirm-purchase capture is Hazard paint — cosmetics have no attribute delta (D3).
 
   const onBack = () => {
     if (loadout.saving) return;
@@ -751,14 +722,12 @@ export function CustomiseScreen(props: {
             </View>
           </View>
 
-          {showStatsPanel ? (
+          {showStatsPanel && serverCore && serverSec ? (
             <View style={{ height: CUSTOMISE_STATS_PANEL_HEIGHT }}>
               <CustomiseStatsPanel
                 mode={statsMode}
-                free={freePoints}
-                frame={statsFrame}
-                weaponId={statsWeapon}
-                armsId={statsArms}
+                baseCore={serverCore}
+                baseSec={serverSec}
                 equippedPartId={equippedPartId}
                 pendingPartId={pendingPartId}
                 equippedPartLabel={equippedPartLabel}
@@ -822,13 +791,7 @@ export function CustomiseScreen(props: {
         balance={coinBalance > 0 ? coinBalance : 200}
         itemName="Hazard"
         category="Paint"
-        {...(showV2Stats
-          ? {
-              statChips: purchaseChips,
-              secondaryBefore: purchaseBefore.sec,
-              secondaryAfter: purchaseAfter.sec,
-            }
-          : {})}
+        {...(showV2Stats ? { noStatChange: true as const } : {})}
         onConfirm={() => {
           /* design-capture only — no spend RPC */
         }}

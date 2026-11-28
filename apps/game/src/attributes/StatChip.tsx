@@ -2,7 +2,14 @@
  * UX-2 StatChip — short signed delta pill (card / modal sizes).
  */
 import React from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 import type { CoreKey, SecKey } from '@botore/domain';
 import { garageTag } from '../garage-tag/tokens';
 import { formatStatDelta } from './formatStatDelta';
@@ -61,9 +68,15 @@ export function StatChip({
   );
 }
 
-export function NoStatChangeLabel({ testID }: { readonly testID?: string }): React.ReactElement {
+export function NoStatChangeLabel({
+  testID,
+  style,
+}: {
+  readonly testID?: string;
+  readonly style?: StyleProp<TextStyle>;
+}): React.ReactElement {
   return (
-    <Text style={styles.noChange} allowFontScaling numberOfLines={2} testID={testID}>
+    <Text style={[styles.noChange, style]} allowFontScaling numberOfLines={2} testID={testID}>
       No stat change
     </Text>
   );
@@ -76,9 +89,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipCard: {
-    height: 18,
-    borderRadius: 9,
-    paddingHorizontal: 5,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 4,
   },
   chipModal: {
     height: 22,

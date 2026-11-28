@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     gap: 0,
   },
   row: {
-    height: 30,
+    height: 26,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 0,

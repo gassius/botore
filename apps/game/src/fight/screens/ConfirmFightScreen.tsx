@@ -605,14 +605,6 @@ export function ConfirmFightScreen(props: {
               themAttrs.fightRulesVersion === 'combat-v2' ? (
                 <View style={styles.attrBlock} testID="confirm-attr-block">
                   <SecondaryComparePanel you={youAttrs.sec} them={themAttrs.sec} />
-                  <CoreStrip
-                    you={youAttrs.core}
-                    them={themAttrs.core}
-                    youHp={youAttrs.hp}
-                    themHp={themAttrs.hp}
-                    youEnergy={youAttrs.energy}
-                    themEnergy={themAttrs.energy}
-                  />
                 </View>
               ) : null}
             </View>
@@ -678,6 +670,26 @@ export function ConfirmFightScreen(props: {
             </View>
           ) : null}
         </ScrollView>
+
+        {/* D2: pin CORE between secondaries scroll and FIGHTS REMAINING. */}
+        {youAttrs &&
+        themAttrs &&
+        youAttrs.fightRulesVersion === 'combat-v2' &&
+        themAttrs.fightRulesVersion === 'combat-v2' ? (
+          <View style={styles.corePinned} testID="confirm-core-pinned">
+            <CoreStrip
+              you={youAttrs.core}
+              them={themAttrs.core}
+              youHp={youAttrs.hp}
+              themHp={themAttrs.hp}
+              youEnergy={youAttrs.energy}
+              themEnergy={themAttrs.energy}
+              initiallyOpen={
+                isDesignCaptureEnabled() && peekCaptureIntent().homeScenario === 'core-open'
+              }
+            />
+          </View>
+        ) : null}
 
         <View style={styles.footer}>
           {eligLoading ? (
@@ -938,9 +950,16 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 4,
   },
+  corePinned: {
+    width: '100%',
+    paddingHorizontal: 12,
+    paddingTop: 4,
+    paddingBottom: 4,
+    flexShrink: 0,
+  },
   footer: {
     paddingHorizontal: 12,
-    paddingTop: 8,
+    paddingTop: 4,
     paddingBottom: 4,
     gap: 8,
   },

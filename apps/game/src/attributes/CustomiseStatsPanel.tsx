@@ -1,28 +1,22 @@
 /**
  * UX-2 equipped / preview stats panel (86 pt) under the Customise stage.
- * Numbers only via deriveFighterV2 — no client formula copies.
+ * Absolute values come from the server snapshot (get_fighter_attributes).
+ * Only the preview delta vs the equipped part is computed locally.
  */
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { CoreAttributes, CoreKey, SecondaryAttributes, SecKey } from '@botore/domain';
 import { garageTag } from '../garage-tag/tokens';
-import { DEFAULT_FREE_POINTS } from './buildPresets';
-import {
-  equipmentSecProfile,
-  frameCoreProfile,
-  previewFighterV2,
-  type FramePartIds,
-} from './derivePreview';
+import { equipmentSecProfile, frameCoreProfile, previewAfterPartSwap } from './derivePreview';
 import { ATTR_FACEOFF, CORE_ORDER, SEC_ORDER } from './statLabels';
 
 export type CustomiseStatsPanelMode = 'secondaries' | 'core';
 
 export type CustomiseStatsPanelProps = {
   readonly mode: CustomiseStatsPanelMode;
-  readonly free?: CoreAttributes;
-  readonly frame: FramePartIds;
-  readonly weaponId: string;
-  readonly armsId: string;
+  /** Server snapshot for the currently equipped loadout (includes free + quirk). */
+  readonly baseCore: CoreAttributes;
+  readonly baseSec: SecondaryAttributes;
   /** Confirmed (equipped) part id for the active slot. */
   readonly equippedPartId: string;
   /** Pending selection for the active slot. */
@@ -49,70 +43,43 @@ function contributionFromPart(
   return 0;
 }
 
-function withPartOverride(
-  base: {
-    free: CoreAttributes;
-    frame: FramePartIds;
-    weaponId: string;
-    armsId: string;
-  },
-  slotKind: CustomiseStatsPanelProps['slotKind'],
-  partId: string,
-) {
-  if (slotKind === 'weapon') {
-    return previewFighterV2({
-      free: base.free,
-      frame: base.frame,
-      equipment: { weapon: partId, arms: base.armsId },
-    });
-  }
-  if (slotKind === 'arms') {
-    return previewFighterV2({
-      free: base.free,
-      frame: base.frame,
-      equipment: { weapon: base.weaponId, arms: partId },
-    });
-  }
-  if (slotKind === 'head' || slotKind === 'body' || slotKind === 'legs') {
-    return previewFighterV2({
-      free: base.free,
-      frame: { ...base.frame, [slotKind]: partId },
-      equipment: { weapon: base.weaponId, arms: base.armsId },
-    });
-  }
-  return previewFighterV2({
-    free: base.free,
-    frame: base.frame,
-    equipment: { weapon: base.weaponId, arms: base.armsId },
-  });
-}
-
 export function CustomiseStatsPanel({
   mode,
-  free = DEFAULT_FREE_POINTS,
-  frame,
-  weaponId,
-  armsId,
+  baseCore,
+  baseSec,
   equippedPartId,
   pendingPartId,
   equippedPartLabel,
   slotKind,
   testID = 'customise-stats-panel',
 }: CustomiseStatsPanelProps): React.ReactElement {
-  const base = useMemo(() => ({ free, frame, weaponId, armsId }), [free, frame, weaponId, armsId]);
-  const equipped = useMemo(
-    () => withPartOverride(base, slotKind, equippedPartId),
-    [base, slotKind, equippedPartId],
-  );
-  const pending = useMemo(
-    () => withPartOverride(base, slotKind, pendingPartId),
-    [base, slotKind, pendingPartId],
-  );
   const previewing = pendingPartId !== equippedPartId;
+  const previewCore = useMemo(
+    () =>
+      previewAfterPartSwap(
+        baseCore,
+        CORE_ORDER,
+        slotKind,
+        equippedPartId,
+        pendingPartId,
+      ) as CoreAttributes,
+    [baseCore, slotKind, equippedPartId, pendingPartId],
+  );
+  const previewSec = useMemo(
+    () =>
+      previewAfterPartSwap(
+        baseSec,
+        SEC_ORDER,
+        slotKind,
+        equippedPartId,
+        pendingPartId,
+      ) as SecondaryAttributes,
+    [baseSec, slotKind, equippedPartId, pendingPartId],
+  );
 
   if (mode === 'core') {
-    const before = equipped.core;
-    const after = pending.core;
+    const before = baseCore;
+    const after = previewCore;
     return (
       <View style={styles.panel} testID={testID}>
         <View style={styles.coreHeader}>
@@ -165,8 +132,8 @@ export function CustomiseStatsPanel({
     );
   }
 
-  const before = equipped.sec;
-  const after = pending.sec as SecondaryAttributes;
+  const before = baseSec;
+  const after = previewSec;
   return (
     <View style={styles.panel} testID={testID}>
       <View style={styles.secGrid}>

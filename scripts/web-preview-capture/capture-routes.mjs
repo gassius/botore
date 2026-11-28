@@ -75,6 +75,7 @@ const SCENARIO_READY_TEST_IDS = {
   'Stable:retune': 'retune-prompt',
   'CreateBot:build': 'create-bot-build',
   'Replay:hud-v2': 'fight-view-hud-near-energy',
+  'ConfirmFight:core-open': 'confirm-core-strip-overlay',
 };
 
 /**
@@ -272,6 +273,9 @@ function captureUrlForRoute(base, route, scenario = null) {
     q.set('home', 'hud-v2');
     q.set('result', 'victory');
   }
+  if (route === 'ConfirmFight' && scenario === 'core-open') {
+    q.set('home', 'core-open');
+  }
   const deepQuery = q.toString() ? `?${q.toString()}` : '';
   const deep = `botore://capture/${route}${deepQuery}`;
   const params = new URLSearchParams({ capture: deep });
@@ -318,7 +322,7 @@ async function assertRouteVisible(page, route, scenario = null) {
       await assertNoGuardBanners(page, label);
       // Confirm-purchase Modal / Retune prompt cover the route root center —
       // skip the occlusion check for those scenarios.
-      if (scenario !== 'confirm-purchase' && scenario !== 'retune') {
+      if (scenario !== 'confirm-purchase' && scenario !== 'retune' && scenario !== 'core-open') {
         await assertRouteHitAtCenter(page, route);
       }
       return;

@@ -95,6 +95,7 @@ export function buildPaintPickerCards(selectedPaintAlias: string): PartPickerCar
       locked: false,
       paintColor: paintColorForAlias(paint.uiAlias),
       paintAlias: paint.uiAlias,
+      noStatChange: true,
       ...(visual.kind === 'pattern' ? { patternTag: true } : {}),
     };
   });

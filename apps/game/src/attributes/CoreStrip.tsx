@@ -22,6 +22,8 @@ export type CoreStripProps = {
   readonly themHp: number;
   readonly youEnergy: number;
   readonly themEnergy: number;
+  /** Design-capture: start with the HP/Energy overlay open. */
+  readonly initiallyOpen?: boolean;
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
 };
@@ -96,10 +98,11 @@ export function CoreStrip({
   themHp,
   youEnergy,
   themEnergy,
+  initiallyOpen = false,
   style,
   testID = 'confirm-core-strip',
 }: CoreStripProps): React.ReactElement {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const collapsedA11y = `Core attributes. Strength ${you.str} versus ${them.str}, Speed ${you.spd} versus ${them.spd}, Agility ${you.agi} versus ${them.agi}, Stamina ${you.sta} versus ${them.sta}. Double tap to show HP and Energy.`;
   const expandedA11y = `${collapsedA11y} HP ${youHp} versus ${themHp}. Energy ${youEnergy} versus ${themEnergy}.`;
 
@@ -221,7 +224,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   chip: {
-    width: 70,
+    flex: 1,
+    minWidth: 0,
     height: 32,
     alignItems: 'center',
     justifyContent: 'center',
@@ -234,7 +238,7 @@ const styles = StyleSheet.create({
   },
   chipPair: {
     fontWeight: '700',
-    fontSize: 12,
+    fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
   num: {

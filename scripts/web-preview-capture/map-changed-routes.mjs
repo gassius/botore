@@ -42,8 +42,10 @@ export const COIN_PURCHASE_CAPTURE_ROUTES = [
 /** ENG-4 combat-v2 attribute stills (ToTT / chips / Build / Retune / HUD). */
 export const ENG4_ATTRIBUTE_CAPTURE_ROUTES = [
   'ConfirmFight',
+  'ConfirmFight:core-open',
   'Customise:weapon-soon',
   'Customise:shape-body-boiler',
+  'Customise:confirm-purchase',
   'CreateBot:build',
   'Stable:retune',
   'Replay:hud-v2',

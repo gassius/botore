@@ -37,6 +37,7 @@ export {
   equipmentProfiles,
   equipmentSecProfile,
   frameCoreProfile,
+  previewAfterPartSwap,
   secDeltas,
   coreDeltas,
   weaponKindFromPartId,

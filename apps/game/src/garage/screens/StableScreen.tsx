@@ -441,6 +441,7 @@ export function StableScreen(props: {
 
       <RetunePrompt
         visible={retunePromptOpen && !retuneBuildOpen}
+        errorMessage={retunePromptOpen && !retuneBuildOpen ? retuneError : null}
         onKeepBalanced={() => {
           uiAudio.playCue('uiConfirm');
           const characterId = loadout.characterId;

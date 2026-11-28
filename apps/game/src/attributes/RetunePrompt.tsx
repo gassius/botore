@@ -10,6 +10,8 @@ export type RetunePromptProps = {
   readonly visible: boolean;
   readonly onKeepBalanced: () => void;
   readonly onRetune: () => void;
+  /** Visible when Keep Balanced / dismiss RPC fails. */
+  readonly errorMessage?: string | null;
   readonly testID?: string;
 };
 
@@ -17,6 +19,7 @@ export function RetunePrompt({
   visible,
   onKeepBalanced,
   onRetune,
+  errorMessage = null,
   testID = 'retune-prompt',
 }: RetunePromptProps): React.ReactElement {
   return (
@@ -32,6 +35,11 @@ export function RetunePrompt({
           <Text style={styles.body} allowFontScaling>
             Free, no fights used.
           </Text>
+          {errorMessage ? (
+            <Text style={styles.error} allowFontScaling testID={`${testID}-error`}>
+              {errorMessage}
+            </Text>
+          ) : null}
           <View style={styles.actions}>
             <SecondaryButton
               label="Keep Balanced"
@@ -91,6 +99,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: garageTag.graphite,
     textAlign: 'center',
+  },
+  error: {
+    fontWeight: '700',
+    fontSize: 12,
+    color: '#8C372C',
+    textAlign: 'center',
+    marginTop: 4,
   },
   actions: {
     marginTop: 16,

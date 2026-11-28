@@ -119,4 +119,45 @@ export function frameCoreProfile(partId: string): Partial<CoreAttributes> {
   return FRAME_PROFILES[partId]?.core ?? {};
 }
 
+function contributionFromPart(
+  slotKind: 'weapon' | 'arms' | 'head' | 'body' | 'legs' | 'paint',
+  partId: string,
+  key: CoreKey | keyof SecondaryAttributes,
+): number {
+  if (slotKind === 'weapon' || slotKind === 'arms') {
+    const sec = equipmentSecProfile(partId);
+    return (
+      (sec as Partial<Record<keyof SecondaryAttributes, number>>)[
+        key as keyof SecondaryAttributes
+      ] ?? 0
+    );
+  }
+  if (slotKind === 'head' || slotKind === 'body' || slotKind === 'legs') {
+    const core = frameCoreProfile(partId);
+    return (core as Partial<Record<CoreKey, number>>)[key as CoreKey] ?? 0;
+  }
+  return 0;
+}
+
+/**
+ * Local preview delta on top of a server-equipped snapshot.
+ * `after[k] = base[k] - equippedContrib[k] + pendingContrib[k]`.
+ */
+export function previewAfterPartSwap<T extends CoreKey | keyof SecondaryAttributes>(
+  base: Record<T, number>,
+  order: readonly T[],
+  slotKind: 'weapon' | 'arms' | 'head' | 'body' | 'legs' | 'paint',
+  equippedPartId: string,
+  pendingPartId: string,
+): Record<T, number> {
+  const out = { ...base };
+  for (const k of order) {
+    const delta =
+      contributionFromPart(slotKind, pendingPartId, k) -
+      contributionFromPart(slotKind, equippedPartId, k);
+    out[k] = base[k] + delta;
+  }
+  return out;
+}
+
 export { STOCK_FRAME };

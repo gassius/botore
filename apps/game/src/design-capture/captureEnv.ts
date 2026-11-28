@@ -74,7 +74,7 @@ export type DesignCaptureCustomiseScenario =
  * Retune prompt / Create Bot Build step).
  */
 export type DesignCaptureHomeScenario =
-  'more' | 'bot' | 'create-slot' | 'at-cap' | 'retune' | 'build' | 'hud-v2';
+  'more' | 'bot' | 'create-slot' | 'at-cap' | 'retune' | 'build' | 'hud-v2' | 'core-open';
 
 /**
  * E3 fight-quota capture stills (Opponents + Confirm).
@@ -231,6 +231,9 @@ export function parseDesignCaptureHomeScenario(
   if (v === 'retune' || v === 'retune-prompt' || v === 'retune_prompt') return 'retune';
   if (v === 'build' || v === 'create-build' || v === 'create_build') return 'build';
   if (v === 'hud-v2' || v === 'hud_v2' || v === 'hudv2' || v === 'energy') return 'hud-v2';
+  if (v === 'core-open' || v === 'core_open' || v === 'coreopen' || v === 'core') {
+    return 'core-open';
+  }
   return null;
 }
 

@@ -10,7 +10,11 @@ import {
 } from '../src/attributes/buildPresets';
 import { formatStatDelta, rankStatDeltas } from '../src/attributes/formatStatDelta';
 import { SEC_ORDER } from '../src/attributes/statLabels';
-import { equipmentSecProfile, previewFighterV2 } from '../src/attributes/derivePreview';
+import {
+  equipmentSecProfile,
+  previewAfterPartSwap,
+  previewFighterV2,
+} from '../src/attributes/derivePreview';
 import { parseFighterAttributesRpc } from '../src/supabase/fighterAttributesRpc';
 
 describe('formatStatDelta', () => {
@@ -102,6 +106,36 @@ describe('ToTT / derive preview numbers', () => {
     const ranked = rankStatDeltas(equipmentSecProfile('weapon-axe'), SEC_ORDER);
     expect(ranked[0]).toEqual({ id: 'ha', delta: 16 });
     expect(ranked.slice(0, 3).map((r) => r.id)).toEqual(['ha', 'ap', 'rd']);
+  });
+
+  it('Customise panel preview uses server base (Brute + quirk), only delta local', () => {
+    const brute = BUILD_PRESETS.find((p) => p.id === 'brute')!.free;
+    const quirk = { qa: 2, ha: -1, ap: 0, bd: 1, dd: 0, rd: 0 };
+    const server = previewFighterV2({
+      free: brute,
+      quirk,
+      equipment: { weapon: 'weapon-sword', arms: 'arms-stock' },
+    });
+    const balanced = previewFighterV2({
+      free: DEFAULT_FREE_POINTS,
+      equipment: { weapon: 'weapon-sword', arms: 'arms-stock' },
+    });
+    // Non-Balanced + quirk must differ from the Balanced default panel bug.
+    expect(server.core).not.toEqual(balanced.core);
+    expect(server.sec.qa).not.toBe(balanced.sec.qa);
+
+    const afterAxe = previewAfterPartSwap(
+      server.sec,
+      SEC_ORDER,
+      'weapon',
+      'weapon-sword',
+      'weapon-axe',
+    );
+    const swordHa = equipmentSecProfile('weapon-sword').ha ?? 0;
+    const axeHa = equipmentSecProfile('weapon-axe').ha ?? 0;
+    expect(afterAxe.ha).toBe(server.sec.ha - swordHa + axeHa);
+    // Absolute after still carries Brute+quirk baseline (not Balanced 44→57).
+    expect(afterAxe.ha).not.toBe(57);
   });
 });
 
