@@ -156,6 +156,12 @@ export type IdempotentFightLookup =
     }
   | { ok: false; code: string; message: string };
 
+/** Optional coin award payload from get_battle_coin_award (additive; omit on failure). */
+export type CoinAwardInfo = {
+  coinsAwarded: number;
+  coinBalance: number;
+};
+
 /** Injectable deps so Deno tests can exercise auth / eligibility / persist without a live DB. */
 export type CombatDeps = {
   getUserId: (authHeader: string) => Promise<string | null>;
@@ -166,9 +172,28 @@ export type CombatDeps = {
   prepareFightContext: (accountId: string, opponentId: string) => Promise<FightContext>;
   persistFightResult: (args: PersistFightArgs) => Promise<PersistFightResult>;
   loadPersistedReplay?: (battleId: string) => Promise<unknown | null>;
+  /** Optional: load coinsAwarded/coinBalance after persist. Errors → omit fields, still 200. */
+  loadCoinAward?: (accountId: string, battleId: string) => Promise<CoinAwardInfo | null>;
   createBattleSeed?: () => string;
   createBattleId?: () => string;
 };
+
+async function maybeCoinFields(
+  deps: CombatDeps,
+  accountId: string,
+  battleId: string,
+): Promise<{ coinsAwarded?: number; coinBalance?: number }> {
+  if (!deps.loadCoinAward) return {};
+  try {
+    const award = await deps.loadCoinAward(accountId, battleId);
+    if (!award || typeof award.coinsAwarded !== 'number' || typeof award.coinBalance !== 'number') {
+      return {};
+    }
+    return { coinsAwarded: award.coinsAwarded, coinBalance: award.coinBalance };
+  } catch {
+    return {};
+  }
+}
 
 /** Sole CSPRNG boundary for fight seeds (Web Crypto). */
 export function createBattleSeed(): string {
@@ -302,6 +327,7 @@ export async function handleCombatRequest(req: Request, deps: CombatDeps): Promi
         outcome?.reason === 'defeat'
           ? (outcome.winner ?? prior.winnerId)
           : (outcome?.winnerByTiebreak ?? prior.winnerId);
+      const coinFields = await maybeCoinFields(deps, accountId, prior.battleId);
       return json(
         {
           battleId: prior.battleId,
@@ -319,6 +345,7 @@ export async function handleCombatRequest(req: Request, deps: CombatDeps): Promi
           persistence: 'repeated',
           repeated: true,
           service: 'combat-v1',
+          ...coinFields,
         },
         200,
       );
@@ -402,6 +429,7 @@ export async function handleCombatRequest(req: Request, deps: CombatDeps): Promi
           outcome?.reason === 'defeat'
             ? (outcome.winner ?? raced.winnerId)
             : (outcome?.winnerByTiebreak ?? raced.winnerId);
+        const coinFields = await maybeCoinFields(deps, accountId, raced.battleId);
         return json(
           {
             battleId: raced.battleId,
@@ -419,6 +447,7 @@ export async function handleCombatRequest(req: Request, deps: CombatDeps): Promi
             persistence: 'repeated',
             repeated: true,
             service: 'combat-v1',
+            ...coinFields,
           },
           200,
         );
@@ -434,6 +463,8 @@ export async function handleCombatRequest(req: Request, deps: CombatDeps): Promi
       outcome?.reason === 'defeat'
         ? (outcome.winner ?? persisted.winnerId)
         : (outcome?.winnerByTiebreak ?? persisted.winnerId);
+
+    const coinFields = await maybeCoinFields(deps, accountId, persisted.battleId);
 
     return json(
       {
@@ -461,6 +492,7 @@ export async function handleCombatRequest(req: Request, deps: CombatDeps): Promi
         persistence: persisted.repeated ? 'repeated' : 'persisted',
         repeated: persisted.repeated,
         service: 'combat-v1',
+        ...coinFields,
       },
       200,
     );

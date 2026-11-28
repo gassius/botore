@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useCoinBalance } from '../coins/useCoinBalance';
 import { isDesignCaptureEnabled } from '../design-capture/captureEnv';
 import { peekCaptureIntent } from '../design-capture/captureIntentState';
 import { loadCaptureIntentFile, readLastFightFile } from '../design-capture/readCaptureIntentFile';
@@ -107,6 +108,7 @@ export function FightSessionProvider(props: {
   fights?: FightRequestPort;
 }): React.ReactElement {
   const { session, loadout } = useGarageSession();
+  const { setBalance: setCoinBalance } = useCoinBalance();
   const loadoutRef = useRef(loadout);
   loadoutRef.current = loadout;
   const candidatesPort = useMemo(
@@ -407,6 +409,9 @@ export function FightSessionProvider(props: {
           : result.fight;
       setLastFight(fightWithBuilds);
       setSubmit({ status: 'success', fight: fightWithBuilds });
+      if (typeof fightWithBuilds.coinBalance === 'number') {
+        setCoinBalance(fightWithBuilds.coinBalance);
+      }
       const currentList = listRef.current;
       if (currentList.status === 'ready') {
         const remaining = fightWithBuilds.allowancesRemaining;

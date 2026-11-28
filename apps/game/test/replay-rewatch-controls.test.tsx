@@ -299,6 +299,8 @@ describe('ResultOverlay skipIntro (back from Ranking)', () => {
     replayChecksum: 'c',
     outcome: { reason: 'defeat', winner: 'player-hero', loser: 'opp-1' },
     xpAwarded: 24,
+    coinsAwarded: 20,
+    coinBalance: 220,
     allowancesRemaining: 2,
     utcDay: '2026-11-19',
     persistence: 'persisted',

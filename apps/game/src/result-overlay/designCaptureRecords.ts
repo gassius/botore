@@ -40,6 +40,8 @@ export function confirmedResultForResultCapture(
     source: 'server',
     serverConfirmed: true,
     xpAwarded: isDefeat ? 8 : 24,
+    coinsAwarded: isDefeat ? 10 : 20,
+    coinBalance: isDefeat ? 210 : 220,
     // D10 Result mockup: "Fights remaining: 1"
     allowancesRemaining: 1,
     utcDay: '2026-11-18',

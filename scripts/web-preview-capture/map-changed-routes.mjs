@@ -29,6 +29,16 @@ export const ALL_FIRST_RUN_ROUTES = [
   'Settings',
 ];
 
+/**
+ * Coins purchase design-capture stills (D1). Scenario tokens (`Route:scenario`)
+ * must survive the all-first-run-routes path when capture tooling also changes.
+ */
+export const COIN_PURCHASE_CAPTURE_ROUTES = [
+  'Customise:confirm-purchase',
+  'Customise:unaffordable',
+  'Customise:priced',
+];
+
 /** Capture tooling / map / design-capture → prove every route on web. */
 const CAPTURE_TOOLING_RE =
   /(^|\/)scripts\/web-preview-capture\/|(^|\/)\.github\/workflows\/web-preview-screenshots\.yml$|(^|\/)apps\/game\/src\/design-capture\//;
@@ -42,6 +52,18 @@ const RULES = [
   { re: /apps\/game\/src\/ranking\//, routes: ['Ranking'] },
   { re: /apps\/game\/src\/settings\//, routes: ['Settings'] },
   { re: /apps\/game\/src\/session-failure\//, routes: ['Opponents', 'Ranking'] },
+  {
+    re: /apps\/game\/src\/coins\/|apps\/game\/assets\/coins\//,
+    // Coin surfaces + design-capture purchase stills (confirm / unaffordable / priced).
+    routes: [
+      'Stable',
+      'CreateBot',
+      'Customise',
+      ...COIN_PURCHASE_CAPTURE_ROUTES,
+      'Opponents',
+      'FightResult',
+    ],
+  },
   { re: /apps\/game\/src\/garage\/screens\/.*[Cc]reate/, routes: ['CreateBot'] },
   {
     re: /apps\/game\/src\/garage\/.*[Cc]ustomise|apps\/game\/src\/.*customise/,
@@ -72,16 +94,38 @@ const RULES = [
 const DEFAULT_UI_ROUTES = ['Stable', 'Customise', 'Opponents', 'ConfirmFight'];
 
 /**
+ * Apply RULES to changed files; first matching rule per file wins.
+ * @param {readonly string[]} files
+ * @param {Set<string>} routes
+ */
+function addRoutesFromRules(files, routes) {
+  for (const f of files) {
+    for (const rule of RULES) {
+      if (rule.re.test(f)) {
+        for (const r of rule.routes) routes.add(r);
+        break;
+      }
+    }
+  }
+}
+
+/**
  * @param {readonly string[]} files
  * @returns {string[]}
  */
 export function mapChangedFilesToRoutes(files) {
   const trimmed = files.map((f) => f.trim()).filter(Boolean);
+  const routes = new Set();
+
+  // Capture tooling → every first-run route, but still union RULES so
+  // scenario tokens (e.g. Customise:priced) are not dropped when coins /
+  // design-capture change in the same tip.
   if (trimmed.some((f) => CAPTURE_TOOLING_RE.test(f))) {
-    return [...ALL_FIRST_RUN_ROUTES];
+    for (const r of ALL_FIRST_RUN_ROUTES) routes.add(r);
+    addRoutesFromRules(trimmed, routes);
+    return [...routes];
   }
 
-  const routes = new Set();
   let touchedGameUi = false;
   for (const f of trimmed) {
     if (
@@ -93,13 +137,8 @@ export function mapChangedFilesToRoutes(files) {
     ) {
       touchedGameUi = true;
     }
-    for (const rule of RULES) {
-      if (rule.re.test(f)) {
-        for (const r of rule.routes) routes.add(r);
-        break;
-      }
-    }
   }
+  addRoutesFromRules(trimmed, routes);
   if (touchedGameUi && routes.size === 0) {
     for (const r of DEFAULT_UI_ROUTES) routes.add(r);
   }

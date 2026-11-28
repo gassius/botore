@@ -236,4 +236,21 @@ d('client-read RPCs via PostgREST (local supabase)', () => {
     const { status } = await rpc(anon, anon, 'get_fight_allowance_summary');
     expect(status).toBeGreaterThanOrEqual(400);
   });
+
+  it('get_coin_balance returns {ok,balance} for auth.uid()', async () => {
+    expect(ready).toBe(true);
+    const { status, json } = await rpc(anon, accessToken, 'get_coin_balance');
+    expect(status).toBe(200);
+    expect(json.ok).toBe(true);
+    expect(typeof json.balance).toBe('number');
+    expect(Number(json.balance)).toBeGreaterThanOrEqual(0);
+    expect(json).not.toHaveProperty('accountId');
+    expect(json).not.toHaveProperty('account_id');
+  });
+
+  it('anon cannot execute get_coin_balance', async () => {
+    expect(anon.length).toBeGreaterThan(20);
+    const { status } = await rpc(anon, anon, 'get_coin_balance');
+    expect(status).toBeGreaterThanOrEqual(400);
+  });
 });

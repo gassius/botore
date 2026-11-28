@@ -17,6 +17,7 @@ import { FightSessionProvider } from '../fight/FightSessionContext';
 import { FirstRunShell } from '../first-run/FirstRunShell';
 import { garageTag, InAppTitleSplash } from '../garage-tag';
 import { isPlayableFailClosed, PlayableMisconfiguredScreen } from '../runtime';
+import { CoinBalanceProvider } from '../coins';
 import { PlayerSettingsProvider } from '../settings';
 import { readSupabasePublicConfig } from './auth/supabasePublicConfig';
 import { LaunchTitleScreen } from './screens/LaunchTitleScreen';
@@ -293,9 +294,11 @@ export function GarageRoot(): React.ReactElement {
   return (
     <GarageSessionProvider>
       <PlayerSettingsProvider>
-        <GarageTrialAudioGate>
-          <GarageRootInner />
-        </GarageTrialAudioGate>
+        <CoinBalanceProvider>
+          <GarageTrialAudioGate>
+            <GarageRootInner />
+          </GarageTrialAudioGate>
+        </CoinBalanceProvider>
       </PlayerSettingsProvider>
     </GarageSessionProvider>
   );

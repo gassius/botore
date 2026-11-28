@@ -155,9 +155,37 @@ async function passwordGrant(anon) {
   }
 }
 
+function ensurePreviewCoinBalance() {
+  // Visible Ludus / header pill for preview stills (migration backfill is usually 200).
+  psql(`
+    do $$
+    declare
+      v_bal bigint;
+      v_need integer;
+    begin
+      select balance into v_bal
+        from public.player_coins
+       where account_id = '${DEV_ACCOUNT_ID}'::uuid;
+      if v_bal is null then
+        perform public.coin_apply(
+          '${DEV_ACCOUNT_ID}'::uuid, 200, 'migration_grant', 'web-preview-coins', null
+        );
+      elsif v_bal < 200 then
+        v_need := (200 - v_bal)::integer;
+        if v_need > 0 then
+          perform public.coin_apply(
+            '${DEV_ACCOUNT_ID}'::uuid, v_need, 'migration_grant', 'web-preview-coins', null
+          );
+        end if;
+      end if;
+    end $$;
+  `);
+}
+
 async function main() {
   const { anon } = loadSupabaseKeys();
   repairCaptureAuthFixture();
+  ensurePreviewCoinBalance();
   await passwordGrant(anon);
   console.log(`prepare-web-preview-backend: OK email=${CAPTURE_EMAIL} supabase=${SUPABASE_URL}`);
   // Emit for workflow env steps (anon already known via supabase status).

@@ -66,7 +66,12 @@ jobs:
             mapfile -t FILES < <(git diff --name-only origin/main...HEAD || true)
           fi
           ROUTES="$(printf '%s\n' "${FILES[@]:-}" | node scripts/web-preview-capture/map-changed-routes.mjs)"
-          echo "routes=${ROUTES}" >> "$GITHUB_OUTPUT"
+          # Heredoc so scenario tokens (Customise:priced) survive GITHUB_OUTPUT.
+          {
+            echo "routes<<BOTORE_ROUTES_EOF"
+            echo "${ROUTES}"
+            echo "BOTORE_ROUTES_EOF"
+          } >> "$GITHUB_OUTPUT"
           echo "Mapped routes: ${ROUTES}"
 
       - name: Build game workspace deps

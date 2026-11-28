@@ -17,8 +17,8 @@ let adminPool: pg.Pool;
 async function resetData(): Promise<void> {
   // Reset the mutable slice data but keep seeds/structure from migrations.
   await adminPool.query(`
-    TRUNCATE battle_commands, battle_replays, battle_participants, battles,
-             progression_ledger, analytics_outbox;
+    TRUNCATE coin_ledger, battle_commands, battle_replays, battle_participants,
+             battles, progression_ledger, analytics_outbox;
     UPDATE fight_allowances SET used_at = NULL;
   `);
 }

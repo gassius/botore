@@ -13,6 +13,8 @@
 export const OWNED_CHARACTER_RPC = 'get_owned_character' as const;
 export const OPPONENT_ROSTER_RPC = 'list_opponent_roster' as const;
 export const FIGHT_ALLOWANCE_SUMMARY_RPC = 'get_fight_allowance_summary' as const;
+/** Coins — player (account) balance; never per-bot. */
+export const COIN_BALANCE_RPC = 'get_coin_balance' as const;
 /** C5 — player ranking by progression_ledger XP totals (legacy board). */
 export const LIST_RANKING_RPC = 'list_ranking' as const;
 /** E2 — bot board with W–L, XP, portrait parts, botore name. */
@@ -57,6 +59,12 @@ export type FightAllowanceSummaryRpcOk = {
   readonly utcDay: string;
   /** Alias of fightsRemaining (pre-E3 clients). */
   readonly allowancesRemaining: number;
+};
+
+/** Coins balance for auth.uid() — player-owned, never per-bot. */
+export type CoinBalanceRpcOk = {
+  readonly ok: true;
+  readonly balance: number;
 };
 
 export type ClientReadRpcFail = {

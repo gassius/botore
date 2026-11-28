@@ -60,7 +60,13 @@ export type DesignCaptureCustomiseScenario =
   | 'shape-head-welder'
   | 'shape-body-boiler'
   | 'shape-heaviest'
-  | 'shape-equipped';
+  | 'shape-equipped'
+  /** Coins: confirm-purchase modal over Customise (design-capture only). */
+  | 'confirm-purchase'
+  /** Coins: unaffordable toast/inline state (design-capture only). */
+  | 'unaffordable'
+  /** Coins: Customise strip with an unowned priced tile (no modal). */
+  | 'priced';
 
 /**
  * E5/D5/D6: Ludus home + Create Bot capture stills
@@ -188,6 +194,26 @@ export function parseDesignCaptureCustomiseScenario(
   }
   if (v === 'shape-equipped' || v === 'shapes-equipped' || v === 'equipped-shapes') {
     return 'shape-equipped';
+  }
+  if (
+    v === 'confirm-purchase' ||
+    v === 'confirm_purchase' ||
+    v === 'purchase' ||
+    v === 'coins-confirm'
+  ) {
+    return 'confirm-purchase';
+  }
+  if (v === 'unaffordable' || v === 'not-enough' || v === 'coins-unaffordable') {
+    return 'unaffordable';
+  }
+  if (
+    v === 'priced' ||
+    v === 'price-tag' ||
+    v === 'price_tag' ||
+    v === 'unowned-priced' ||
+    v === 'coins-priced'
+  ) {
+    return 'priced';
   }
   return null;
 }

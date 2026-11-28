@@ -7,6 +7,7 @@
  */
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import type {
+  CoinAwardInfo,
   CombatDeps,
   FightContext,
   IdempotentFightLookup,
@@ -184,6 +185,23 @@ export function createCombatDeps(
         throw new Error(error.message);
       }
       return data?.payload ?? null;
+    },
+    async loadCoinAward(accountId: string, battleId: string): Promise<CoinAwardInfo | null> {
+      const admin = requireAdmin();
+      const { data, error } = await admin.rpc('get_battle_coin_award', {
+        p_account_id: accountId,
+        p_battle_id: battleId,
+      });
+      if (error) {
+        throw new Error(error.message);
+      }
+      if (!data || typeof data !== 'object') return null;
+      const row = data as Record<string, unknown>;
+      if (row.ok !== true) return null;
+      if (typeof row.coinsAwarded !== 'number' || typeof row.coinBalance !== 'number') {
+        return null;
+      }
+      return { coinsAwarded: row.coinsAwarded, coinBalance: row.coinBalance };
     },
   };
 }

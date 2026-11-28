@@ -5356,3 +5356,363 @@ begin
   perform set_config('request.jwt.claim.role', '', true);
   raise notice 'TEST-OK 0042 paint display names + botoreName';
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- 0044 coins: balance, awards, RLS, get_coin_balance (no spend_coins)
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_dev uuid := '00000000-0000-4000-8000-000000000001';
+  v_npc uuid;
+  v_new uuid := gen_random_uuid();
+  v_bal bigint;
+  v_count int;
+  v_res jsonb;
+  v_amount int;
+  v_orig_start int;
+  v_orig_win int;
+  v_orig_loss int;
+  v_battle uuid;
+  v_day date := (now() at time zone 'utc')::date;
+  v_seed text := repeat('ab', 16);
+  v_checksum text := repeat('cd', 32);
+  v_input_hash text := repeat('ef', 32);
+  v_atk uuid;
+  v_def uuid;
+  v_key text;
+  v_ledger_before int;
+  v_bal_before bigint;
+begin
+  -- Seed accounts (post-migration) get start_grant; pre-existing get migration_grant.
+  select count(*) into v_count
+    from public.accounts a
+   where coalesce(a.is_npc, false) = false
+     and not exists (
+       select 1 from public.coin_ledger cl
+        where cl.account_id = a.id
+          and (
+            (cl.reason = 'migration_grant' and cl.ref_key = 'migration-0044')
+            or (cl.reason = 'start_grant' and cl.ref_key = 'start')
+          )
+     );
+  perform tests.assert(v_count = 0, '0044 every non-NPC has start or migration grant');
+
+  select count(*) into v_count
+    from public.accounts a
+    join public.coin_ledger cl on cl.account_id = a.id
+   where coalesce(a.is_npc, false) = true
+     and cl.reason in ('migration_grant', 'start_grant');
+  perform tests.assert(v_count = 0, '0044 NPC accounts have no start/migration grant');
+
+  select balance into v_bal from public.player_coins where account_id = v_dev;
+  perform tests.assert(v_bal >= 200, '0044 dev account balance >= 200');
+
+  -- Re-applying the same start_grant ref_key is a no-op (idempotent)
+  v_bal_before := v_bal;
+  select count(*) into v_ledger_before from public.coin_ledger where account_id = v_dev;
+  perform public.coin_apply(v_dev, 200, 'start_grant', 'start', null);
+  select balance into v_bal from public.player_coins where account_id = v_dev;
+  perform tests.assert(v_bal = v_bal_before, '0044 re-start_grant no-op balance');
+  select count(*) into v_count from public.coin_ledger where account_id = v_dev;
+  perform tests.assert(v_count = v_ledger_before, '0044 re-start_grant no-op ledger');
+  raise notice 'TEST-OK coins start/migration grant + idempotent apply';
+
+  -- New account start_grant; honour changed coin_rules.start_grant
+  select amount into v_orig_start from public.coin_rules where rule_key = 'start_grant';
+  update public.coin_rules set amount = 150 where rule_key = 'start_grant';
+  insert into auth.users (id, email, encrypted_password, email_confirmed_at, raw_app_meta_data)
+  values (
+    v_new,
+    'coins-start-' || v_new::text || '@botore.local',
+    crypt('local-only-password', gen_salt('bf')),
+    now(),
+    '{"provider":"email","providers":["email"]}'::jsonb
+  )
+  on conflict (id) do nothing;
+  insert into public.accounts (id) values (v_new);
+  select balance into v_bal from public.player_coins where account_id = v_new;
+  perform tests.assert(v_bal = 150, '0044 new account uses live start_grant');
+  perform tests.assert(
+    exists (
+      select 1 from public.coin_ledger
+       where account_id = v_new and reason = 'start_grant' and ref_key = 'start'
+    ),
+    '0044 start_grant ledger row'
+  );
+  update public.coin_rules set amount = v_orig_start where rule_key = 'start_grant';
+  raise notice 'TEST-OK coins new account start_grant';
+
+  -- Fight win / loss awards follow coin_rules; restore defaults after
+  select amount into v_orig_win from public.coin_rules where rule_key = 'fight_win';
+  select amount into v_orig_loss from public.coin_rules where rule_key = 'fight_loss';
+  update public.coin_rules set amount = 25 where rule_key = 'fight_win';
+  update public.coin_rules set amount = 7 where rule_key = 'fight_loss';
+
+  perform set_config('request.jwt.claim.role', 'service_role', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+
+  select loadout_version_id into v_atk
+    from public.current_bot_loadouts where character_id = 'player-hero';
+  select loadout_version_id into v_def
+    from public.current_bot_loadouts where character_id = 'opp-sir-bot';
+
+  -- Free two slots for win + loss fights (slot_index is 1..3 only)
+  update public.fight_allowances
+     set used_at = null
+   where fight_allowance_id in (
+     select fight_allowance_id from public.fight_allowances
+      where account_id = v_dev and utc_day = v_day
+      order by slot_index
+      limit 2
+   );
+
+  select balance into v_bal_before from public.player_coins where account_id = v_dev;
+  select count(*) into v_ledger_before
+    from public.coin_ledger where account_id = v_dev and reason in ('fight_win', 'fight_loss');
+
+  v_battle := gen_random_uuid();
+  v_key := 'coins-win-' || v_battle::text;
+  v_res := public.persist_fight_result(
+    v_dev, v_key, 'opp-sir-bot', v_battle, v_seed, 'combat-v1',
+    jsonb_build_object(
+      'replayVersion', 1, 'rulesVersion', 'combat-v1',
+      'battleId', v_battle, 'seed', v_seed,
+      'inputHash', v_input_hash, 'checksum', v_checksum,
+      'fighters', '[]'::jsonb, 'events', '[]'::jsonb,
+      'outcome', jsonb_build_object('winner','player-hero','loser','opp-sir-bot','reason','defeat')
+    ),
+    jsonb_build_object(
+      'characterId','player-hero','hp',30,'weaponKind','sword','weaponPower',3,
+      'loadoutVersionId', v_atk
+    ),
+    jsonb_build_object(
+      'characterId','opp-sir-bot','hp',34,'weaponKind','sword','weaponPower',3,
+      'loadoutVersionId', v_def
+    ),
+    v_day
+  );
+  perform tests.assert((v_res->>'ok')::boolean, '0044 win persist ok');
+  perform tests.assert((v_res->>'xpAwarded')::integer = 2, '0044 win xp 2');
+  select balance into v_bal from public.player_coins where account_id = v_dev;
+  perform tests.assert(v_bal = v_bal_before + 25, '0044 win awards fight_win amount');
+  perform tests.assert(
+    exists (
+      select 1 from public.coin_ledger
+       where account_id = v_dev and reason = 'fight_win'
+         and ref_key = 'battle:' || v_battle::text and delta = 25
+    ),
+    '0044 win ledger row'
+  );
+
+  -- Idempotent retry same key
+  v_bal_before := v_bal;
+  select count(*) into v_ledger_before from public.coin_ledger where account_id = v_dev;
+  v_res := public.persist_fight_result(
+    v_dev, v_key, 'opp-sir-bot', gen_random_uuid(), v_seed, 'combat-v1',
+    jsonb_build_object(
+      'replayVersion', 1, 'rulesVersion', 'combat-v1',
+      'battleId', gen_random_uuid(), 'seed', v_seed,
+      'inputHash', v_input_hash, 'checksum', v_checksum,
+      'fighters', '[]'::jsonb, 'events', '[]'::jsonb,
+      'outcome', jsonb_build_object('winner','player-hero','loser','opp-sir-bot','reason','defeat')
+    ),
+    jsonb_build_object(
+      'characterId','player-hero','hp',30,'weaponKind','sword','weaponPower',3,
+      'loadoutVersionId', v_atk
+    ),
+    jsonb_build_object(
+      'characterId','opp-sir-bot','hp',34,'weaponKind','sword','weaponPower',3,
+      'loadoutVersionId', v_def
+    ),
+    v_day
+  );
+  perform tests.assert((v_res->>'repeated')::boolean, '0044 win retry repeated');
+  select balance into v_bal from public.player_coins where account_id = v_dev;
+  perform tests.assert(v_bal = v_bal_before, '0044 win retry no extra coins');
+  select count(*) into v_count from public.coin_ledger where account_id = v_dev;
+  perform tests.assert(v_count = v_ledger_before, '0044 win retry no extra ledger');
+
+  -- Direct re-insert same ref_key is a no-op
+  v_res := public.coin_apply(v_dev, 25, 'fight_win', 'battle:' || v_battle::text, v_battle);
+  perform tests.assert((v_res->>'applied')::boolean = false, '0044 same ref_key applied=false');
+
+  -- Loss award (second freed slot from above)
+  select balance into v_bal_before from public.player_coins where account_id = v_dev;
+  v_battle := gen_random_uuid();
+  v_key := 'coins-loss-' || v_battle::text;
+  v_res := public.persist_fight_result(
+    v_dev, v_key, 'opp-sir-bot', v_battle, v_seed, 'combat-v1',
+    jsonb_build_object(
+      'replayVersion', 1, 'rulesVersion', 'combat-v1',
+      'battleId', v_battle, 'seed', v_seed,
+      'inputHash', v_input_hash, 'checksum', v_checksum,
+      'fighters', '[]'::jsonb, 'events', '[]'::jsonb,
+      'outcome', jsonb_build_object('winner','opp-sir-bot','loser','player-hero','reason','defeat')
+    ),
+    jsonb_build_object(
+      'characterId','player-hero','hp',30,'weaponKind','sword','weaponPower',3,
+      'loadoutVersionId', v_atk
+    ),
+    jsonb_build_object(
+      'characterId','opp-sir-bot','hp',34,'weaponKind','sword','weaponPower',3,
+      'loadoutVersionId', v_def
+    ),
+    v_day
+  );
+  perform tests.assert((v_res->>'ok')::boolean, '0044 loss persist ok');
+  perform tests.assert((v_res->>'xpAwarded')::integer = 1, '0044 loss xp 1');
+  select balance into v_bal from public.player_coins where account_id = v_dev;
+  perform tests.assert(v_bal = v_bal_before + 7, '0044 loss awards fight_loss amount');
+
+  update public.coin_rules set amount = v_orig_win where rule_key = 'fight_win';
+  update public.coin_rules set amount = v_orig_loss where rule_key = 'fight_loss';
+  raise notice 'TEST-OK coins fight win/loss awards + idempotency';
+
+  -- Defender / NPC never receive coins from attacker fight
+  select count(*) into v_count
+    from public.coin_ledger cl
+    join public.accounts a on a.id = cl.account_id
+   where coalesce(a.is_npc, false) = true
+     and cl.reason in ('fight_win', 'fight_loss');
+  perform tests.assert(v_count = 0, '0044 NPC never fight coin rows');
+  raise notice 'TEST-OK coins defender/NPC never awarded';
+
+  -- get_coin_balance authz + payload
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', v_dev::text, true);
+  set local role authenticated;
+  v_res := public.get_coin_balance();
+  reset role;
+  perform tests.assert((v_res->>'ok')::boolean, '0044 get_coin_balance ok');
+  perform tests.assert((v_res->>'balance')::bigint >= 200, '0044 get_coin_balance balance');
+  perform tests.assert(not (v_res ? 'accountId'), '0044 no accountId in payload');
+  perform tests.assert(not (v_res ? 'account_id'), '0044 no account_id in payload');
+
+  set local role anon;
+  begin
+    perform public.get_coin_balance();
+    raise exception '0044 anon get_coin_balance allowed';
+  exception
+    when insufficient_privilege then null;
+    when others then
+      if sqlstate = '42501' then null; else raise; end if;
+  end;
+  reset role;
+  raise notice 'TEST-OK coins get_coin_balance authz';
+
+  -- RLS / grants: authenticated cannot touch tables or helpers
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', v_dev::text, true);
+  set local role authenticated;
+  begin
+    perform count(*) from public.player_coins;
+    raise exception '0044 authenticated SELECT player_coins allowed';
+  exception
+    when insufficient_privilege then null;
+    when others then
+      if sqlstate = '42501' then null; else raise; end if;
+  end;
+  begin
+    perform public.coin_apply(v_dev, 1, 'fight_win', 'auth-denied', null);
+    raise exception '0044 authenticated coin_apply allowed';
+  exception
+    when insufficient_privilege then null;
+    when others then
+      if sqlstate = '42501' then null; else raise; end if;
+  end;
+  begin
+    perform public.get_battle_coin_award(v_dev, gen_random_uuid());
+    raise exception '0044 authenticated get_battle_coin_award allowed';
+  exception
+    when insufficient_privilege then null;
+    when others then
+      if sqlstate = '42501' then null; else raise; end if;
+  end;
+  reset role;
+  raise notice 'TEST-OK coins RLS + service-only helpers';
+
+  -- Append-only (BEFORE UPDATE/DELETE triggers RAISE) + negative balance raise
+  select delta into v_amount
+    from public.coin_ledger
+   where account_id = v_dev and ref_key = 'start';
+  begin
+    update public.coin_ledger set delta = delta + 1
+     where account_id = v_dev and ref_key = 'start';
+  exception when others then
+    null;
+  end;
+  perform tests.assert(
+    (select delta from public.coin_ledger
+      where account_id = v_dev and ref_key = 'start') = v_amount,
+    '0044 coin_ledger update blocked'
+  );
+  begin
+    delete from public.coin_ledger
+     where account_id = v_dev and ref_key = 'start';
+  exception when others then
+    null;
+  end;
+  perform tests.assert(
+    exists (
+      select 1 from public.coin_ledger
+       where account_id = v_dev and ref_key = 'start'
+    ),
+    '0044 coin_ledger delete blocked'
+  );
+
+  begin
+    perform public.coin_apply(v_dev, -1000000, 'spend', 'neg-balance-test', null);
+    raise exception '0044 FAIL: negative balance allowed';
+  exception when others then
+    if position('0044 FAIL:' in sqlerrm) > 0 then raise; end if;
+  end;
+  perform tests.assert(
+    (select balance from public.player_coins where account_id = v_dev) >= 200,
+    '0044 balance unchanged after negative attempt'
+  );
+
+  raise notice 'TEST-OK coins ledger append-only + no negative balance';
+
+  -- get_battle_coin_award
+  select battle_id into v_battle
+    from public.coin_ledger
+   where account_id = v_dev and reason = 'fight_win' and battle_id is not null
+   order by created_at desc
+   limit 1;
+  v_res := public.get_battle_coin_award(v_dev, v_battle);
+  perform tests.assert((v_res->>'ok')::boolean, '0044 get_battle_coin_award ok');
+  perform tests.assert((v_res->>'coinsAwarded')::integer > 0, '0044 coinsAwarded > 0');
+  perform tests.assert((v_res->>'coinBalance')::bigint >= 200, '0044 coinBalance');
+  v_res := public.get_battle_coin_award(v_dev, gen_random_uuid());
+  perform tests.assert((v_res->>'coinsAwarded')::integer = 0, '0044 missing battle awards 0');
+  raise notice 'TEST-OK coins get_battle_coin_award';
+
+  -- Restore today's slots + rolling state (match F3/E3) so smoke / Edge combat-v1 still have quota.
+  update public.fight_allowances
+     set used_at = null
+   where account_id = v_dev
+     and utc_day = v_day;
+  insert into public.fight_quota_state (account_id, stored_count, recharge_anchor_at, updated_at)
+  values (v_dev, 3, null, now())
+  on conflict (account_id) do update
+    set stored_count = 3,
+        recharge_anchor_at = null,
+        updated_at = now();
+  perform tests.assert(
+    (
+      select count(*) from public.fight_allowances
+       where account_id = v_dev and utc_day = v_day and used_at is null
+    ) = 3,
+    '0044 seed allowances restored for post-test smoke'
+  );
+  perform tests.assert(
+    (
+      select stored_count from public.fight_quota_state where account_id = v_dev
+    ) = 3,
+    '0044 rolling state restored for post-test smoke'
+  );
+  raise notice 'TEST-OK coins fight allowances restored';
+
+  perform set_config('request.jwt.claim.sub', '', true);
+  perform set_config('request.jwt.claim.role', '', true);
+end $$;

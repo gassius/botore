@@ -100,6 +100,10 @@ export const FightComputeResponseSchema = Type.Object({
   }),
   replayChecksum: Type.String({ pattern: '^[0-9a-f]{64}$' }),
   xpAwarded: Type.Integer({ minimum: 1, maximum: 2 }),
+  /** Optional coin award from combat-v1 (migration 0044). */
+  coinsAwarded: Type.Optional(Type.Integer({ minimum: 0 })),
+  /** Optional post-award coin balance from combat-v1 (migration 0044). */
+  coinBalance: Type.Optional(Type.Integer({ minimum: 0 })),
   loadoutVersionIds: Type.Object({
     attacker: UuidSchema,
     defender: UuidSchema,

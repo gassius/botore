@@ -33,6 +33,8 @@ export function parseCombatSuccess(
     replay: body.replay ?? null,
     replayChecksum: String(body.replayChecksum ?? ''),
     xpAwarded: typeof body.xpAwarded === 'number' ? body.xpAwarded : 0,
+    ...(typeof body.coinsAwarded === 'number' ? { coinsAwarded: body.coinsAwarded } : {}),
+    ...(typeof body.coinBalance === 'number' ? { coinBalance: body.coinBalance } : {}),
     allowancesRemaining:
       typeof body.allowancesRemaining === 'number' ? body.allowancesRemaining : 0,
     utcDay: String(body.utcDay ?? ''),

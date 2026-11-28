@@ -5,8 +5,16 @@ import { useTrialUiAudio } from '../../audio/useTrialUiAudio';
 import { BotAssemblerSlot } from '../../bot/BotAssemblerSlot';
 import { HEAVIEST_SHAPES, SHAPE_SLOTS, shapePartId } from '../../assembler/shapes';
 import {
+  CoinBalance,
+  CoinPrice,
+  ConfirmPurchaseModal,
+  coinCopy,
+  useCoinBalance,
+} from '../../coins';
+import {
   Nameplate,
   PartPickerStrip,
+  type PartPickerCard,
   PrimaryButton,
   SecondaryButton,
   ScreenChrome,
@@ -18,6 +26,7 @@ import {
 import { playerFacingDisplayName } from '../../identity/platformPlayerId';
 import { classifySessionFailure, sessionFailureCopy } from '../../session-failure';
 import { SessionFailureBanner } from '../../session-failure/SessionFailureBanner';
+import { isDesignCaptureEnabled } from '../../design-capture';
 import { useFirstRun } from '../../first-run/FirstRunContext';
 import { useForcedSessionFailure } from '../../session-failure/useForcedSessionFailure';
 import {
@@ -47,7 +56,6 @@ import {
   weaponUiAlias,
 } from '../loadout/proofCatalogue';
 import { useGarageSession } from '../LoadoutSessionContext';
-import { isDesignCaptureEnabled } from '../../design-capture';
 
 /** Customisation domain — mounts into shell Customise slot. */
 export function CustomiseScreen(props: {
@@ -68,9 +76,20 @@ export function CustomiseScreen(props: {
   } = useGarageSession();
   const { muted, musicEnabled, effectsEnabled, customiseCaptureScenario } = useFirstRun();
   const uiAudio = useTrialUiAudio({ muted, musicEnabled, effectsEnabled });
+  const { balance: coinBalance } = useCoinBalance();
   const forced = useForcedSessionFailure();
   const [tab, setTab] = useState<CustomiseSlotId>('weapon');
   const [equipFlash, setEquipFlash] = useState(false);
+  const showConfirmPurchase =
+    isDesignCaptureEnabled() && customiseCaptureScenario === 'confirm-purchase';
+  const showUnaffordable = isDesignCaptureEnabled() && customiseCaptureScenario === 'unaffordable';
+  const showPricedTiles =
+    isDesignCaptureEnabled() &&
+    (customiseCaptureScenario === 'confirm-purchase' ||
+      customiseCaptureScenario === 'unaffordable' ||
+      customiseCaptureScenario === 'priced');
+  /** Affordable demo price; unaffordable uses a high tag so the error colours show. */
+  const capturePrice = showUnaffordable ? 9999 : 80;
   /** D7 nameplate pencil — pending until Equip calls rename_owned_character. */
   const [nameEditing, setNameEditing] = useState(false);
   const [pendingName, setPendingName] = useState(() =>
@@ -210,6 +229,23 @@ export function CustomiseScreen(props: {
       console.log('BOTORE_CAPTURE_CUSTOMISE:paint-hazard');
       return;
     }
+    // Coins design-capture: Paint tab with Hazard in view (priced / modal / toast).
+    if (
+      customiseCaptureScenario === 'confirm-purchase' ||
+      customiseCaptureScenario === 'unaffordable' ||
+      customiseCaptureScenario === 'priced'
+    ) {
+      lastCaptureScenario.current = customiseCaptureScenario;
+      if (loadout.dirty) discard();
+      clearEquipFlash();
+      setTab('paint');
+      const hazardIdx = PROOF_PAINTS.findIndex((p) => p.partId === 'paint-hazard');
+      setCapturePickerIndex(Math.max(0, hazardIdx));
+      // Keep an owned paint selected so Hazard stays unowned + priced.
+      selectPaint(paintCatalogueId('oxide'));
+      console.log(`BOTORE_CAPTURE_CUSTOMISE:${customiseCaptureScenario}`);
+      return;
+    }
     if (customiseCaptureScenario === 'weapon-unlocked') {
       lastCaptureScenario.current = customiseCaptureScenario;
       if (loadout.dirty) discard();
@@ -309,7 +345,31 @@ export function CustomiseScreen(props: {
     () => (isShapeSlot(tab) && previewShapeId ? buildShapePickerCards(tab, previewShapeId) : []),
     [tab, previewShapeId],
   );
-  const activeCards = isShapeSlot(tab) ? shapeCards : tab === 'paint' ? paintCards : weaponCards;
+  /** Design-capture: mark Hazard (and Racing) as buyable unowned with CoinPrice. */
+  const capturePaintCards = useMemo((): PartPickerCard[] => {
+    if (!showPricedTiles) return paintCards;
+    const balance = coinBalance > 0 ? coinBalance : 200;
+    return paintCards.map((card) => {
+      if (card.id !== 'paint-hazard' && card.id !== 'paint-racing') return card;
+      return {
+        ...card,
+        selected: false,
+        priceNode: (
+          <CoinPrice
+            price={capturePrice}
+            balance={balance}
+            size="tile"
+            testID={`customise-price-${card.id}`}
+          />
+        ),
+      };
+    });
+  }, [showPricedTiles, paintCards, coinBalance, capturePrice]);
+  const activeCards = isShapeSlot(tab)
+    ? shapeCards
+    : tab === 'paint'
+      ? capturePaintCards
+      : weaponCards;
   const ownedCount = isShapeSlot(tab)
     ? PROOF_SHAPES[tab].length
     : tab === 'paint'
@@ -438,6 +498,7 @@ export function CustomiseScreen(props: {
             uiAudio.playCue('uiBack');
             props.onBack();
           }}
+          right={<CoinBalance testID="customise-coin-balance" />}
         />
         {failureKind ? (
           <SessionFailureBanner
@@ -464,151 +525,186 @@ export function CustomiseScreen(props: {
   const discardDisabled = (!loadout.dirty && !nameDirty) || editingLocked;
 
   return (
-    <ScreenChrome
-      testID="slot-customise"
-      scroll={false}
-      footer={
-        <View style={styles.footerCol} testID="customise-footer">
-          <View style={styles.actions} testID="customise-actions">
-            <SecondaryButton
-              label="Discard"
-              onPress={() => {
-                uiAudio.playCue('uiBack');
-                onDiscard();
-              }}
-              disabled={discardDisabled}
-              onDisabledPress={() => uiAudio.playCue('uiError')}
-              style={styles.discard}
-              testID="customise-discard"
-            />
-            <PrimaryButton
-              label={equipLabel}
-              onPress={() => {
-                void onEquip();
-              }}
-              disabled={equipDisabled}
-              onDisabledPress={() => uiAudio.playCue('uiError')}
-              busy={loadout.saving}
-              showUnsavedDot={(loadout.dirty || nameDirty) && !loadout.saving}
-              style={styles.equip}
-              testID="customise-save"
-            />
+    <>
+      <ScreenChrome
+        testID="slot-customise"
+        scroll={false}
+        footer={
+          <View style={styles.footerCol} testID="customise-footer">
+            <View style={styles.actions} testID="customise-actions">
+              <SecondaryButton
+                label="Discard"
+                onPress={() => {
+                  uiAudio.playCue('uiBack');
+                  onDiscard();
+                }}
+                disabled={discardDisabled}
+                onDisabledPress={() => uiAudio.playCue('uiError')}
+                style={styles.discard}
+                testID="customise-discard"
+              />
+              <PrimaryButton
+                label={equipLabel}
+                onPress={() => {
+                  void onEquip();
+                }}
+                disabled={equipDisabled}
+                onDisabledPress={() => uiAudio.playCue('uiError')}
+                busy={loadout.saving}
+                showUnsavedDot={(loadout.dirty || nameDirty) && !loadout.saving}
+                style={styles.equip}
+                testID="customise-save"
+              />
+            </View>
+            {failureKind ? (
+              <SecondaryButton
+                label={sessionFailureCopy(failureKind).actionLabel}
+                onPress={onFailureAction}
+                disabled={loadout.saving}
+                testID="customise-session-action"
+              />
+            ) : null}
           </View>
+        }
+      >
+        <View style={styles.body} testID="customise-body">
+          <ScreenHeader
+            title="Customise"
+            {...(editingLocked ? {} : { onBack })}
+            right={<CoinBalance testID="customise-coin-balance" />}
+          />
+
+          {showUnaffordable ? (
+            <View style={styles.coinToast} testID="customise-unaffordable">
+              <Text style={styles.coinToastTitle} allowFontScaling>
+                {coinCopy.notEnough}
+              </Text>
+              <Text style={styles.coinToastDetail} allowFontScaling>
+                {coinCopy.needHave(capturePrice, coinBalance)}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.stage} testID="customise-stage">
+            <View style={styles.floor} />
+            <BotAssemblerSlot
+              loadout={{
+                chassisId: preview.chassis,
+                paintId: preview.paint,
+                weaponId: preview.weapon,
+                head: preview.head,
+                body: preview.body,
+                arms: preview.arms,
+                legs: preview.legs,
+              }}
+              facing="right"
+              paintId={preview.paint}
+              weaponId={preview.weapon}
+              motionPose="idle"
+              size={CUSTOMISE_BOT_SIZE}
+              label="Customisation preview"
+              style={styles.hero}
+              testID="customise-bot"
+            />
+            <View style={styles.nameplateRow} testID="customise-nameplate-row">
+              {nameEditing ? (
+                <TextInput
+                  value={pendingName}
+                  onChangeText={(text) => setPendingName(clampBotNameDraft(text))}
+                  maxLength={BOT_DISPLAY_NAME_MAX_LEN}
+                  autoFocus
+                  editable={!editingLocked}
+                  onBlur={() => setNameEditing(false)}
+                  style={styles.nameInput}
+                  testID="customise-nameplate-input"
+                  accessibilityLabel="Bot name"
+                  {...BOT_NAME_INPUT_IME_PROPS}
+                />
+              ) : (
+                <Nameplate
+                  name={displayName}
+                  style={styles.nameplate}
+                  testID="customise-nameplate"
+                />
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit name"
+                disabled={editingLocked}
+                onPress={() => setNameEditing(true)}
+                style={styles.nameEdit}
+                testID="customise-nameplate-edit"
+              >
+                <Text style={styles.nameEditMark} allowFontScaling>
+                  ✎
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <TabBar
+            tabs={tabs}
+            selectedId={tab}
+            compact
+            onSelect={(id) => {
+              if (editingLocked) {
+                uiAudio.playCue('uiError');
+                return;
+              }
+              uiAudio.playCue('uiTab');
+              setTab(id as CustomiseSlotId);
+            }}
+            testID="customise-tabs"
+          />
+
+          <View style={styles.pickerMeta} testID="customise-picker-meta">
+            <Text style={styles.pickerTitle} allowFontScaling>
+              {slotLabel}
+            </Text>
+            <Text style={styles.pickerHint} allowFontScaling>
+              {pickerMetaLabel(tab, ownedCount)}
+            </Text>
+          </View>
+
+          <PartPickerStrip
+            key={`customise-picker-${tab}-${capturePickerIndex}-${customiseCaptureScenario ?? 'live'}`}
+            cards={activeCards}
+            onSelect={onSelectCard}
+            disabled={editingLocked}
+            initialIndex={capturePickerIndex}
+            testID="customise-picker"
+          />
+
           {failureKind ? (
-            <SecondaryButton
-              label={sessionFailureCopy(failureKind).actionLabel}
-              onPress={onFailureAction}
-              disabled={loadout.saving}
-              testID="customise-session-action"
+            <SessionFailureBanner
+              kind={failureKind}
+              {...(loadout.lastError ? { detail: loadout.lastError } : {})}
+              testID={`customise-session-${failureKind}`}
+            />
+          ) : loadout.lastError ? (
+            <StatusErrorBanner
+              title="Could not save changes."
+              detail={loadout.lastError}
+              testID="customise-save-error"
             />
           ) : null}
         </View>
-      }
-    >
-      <View style={styles.body} testID="customise-body">
-        <ScreenHeader title="Customise" {...(editingLocked ? {} : { onBack })} />
-
-        <View style={styles.stage} testID="customise-stage">
-          <View style={styles.floor} />
-          <BotAssemblerSlot
-            loadout={{
-              chassisId: preview.chassis,
-              paintId: preview.paint,
-              weaponId: preview.weapon,
-              head: preview.head,
-              body: preview.body,
-              arms: preview.arms,
-              legs: preview.legs,
-            }}
-            facing="right"
-            paintId={preview.paint}
-            weaponId={preview.weapon}
-            motionPose="idle"
-            size={CUSTOMISE_BOT_SIZE}
-            label="Customisation preview"
-            style={styles.hero}
-            testID="customise-bot"
-          />
-          <View style={styles.nameplateRow} testID="customise-nameplate-row">
-            {nameEditing ? (
-              <TextInput
-                value={pendingName}
-                onChangeText={(text) => setPendingName(clampBotNameDraft(text))}
-                maxLength={BOT_DISPLAY_NAME_MAX_LEN}
-                autoFocus
-                editable={!editingLocked}
-                onBlur={() => setNameEditing(false)}
-                style={styles.nameInput}
-                testID="customise-nameplate-input"
-                accessibilityLabel="Bot name"
-                {...BOT_NAME_INPUT_IME_PROPS}
-              />
-            ) : (
-              <Nameplate name={displayName} style={styles.nameplate} testID="customise-nameplate" />
-            )}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Edit name"
-              disabled={editingLocked}
-              onPress={() => setNameEditing(true)}
-              style={styles.nameEdit}
-              testID="customise-nameplate-edit"
-            >
-              <Text style={styles.nameEditMark} allowFontScaling>
-                ✎
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-
-        <TabBar
-          tabs={tabs}
-          selectedId={tab}
-          compact
-          onSelect={(id) => {
-            if (editingLocked) {
-              uiAudio.playCue('uiError');
-              return;
-            }
-            uiAudio.playCue('uiTab');
-            setTab(id as CustomiseSlotId);
-          }}
-          testID="customise-tabs"
-        />
-
-        <View style={styles.pickerMeta} testID="customise-picker-meta">
-          <Text style={styles.pickerTitle} allowFontScaling>
-            {slotLabel}
-          </Text>
-          <Text style={styles.pickerHint} allowFontScaling>
-            {pickerMetaLabel(tab, ownedCount)}
-          </Text>
-        </View>
-
-        <PartPickerStrip
-          key={`customise-picker-${tab}-${capturePickerIndex}-${customiseCaptureScenario ?? 'live'}`}
-          cards={activeCards}
-          onSelect={onSelectCard}
-          disabled={editingLocked}
-          initialIndex={capturePickerIndex}
-          testID="customise-picker"
-        />
-
-        {failureKind ? (
-          <SessionFailureBanner
-            kind={failureKind}
-            {...(loadout.lastError ? { detail: loadout.lastError } : {})}
-            testID={`customise-session-${failureKind}`}
-          />
-        ) : loadout.lastError ? (
-          <StatusErrorBanner
-            title="Could not save changes."
-            detail={loadout.lastError}
-            testID="customise-save-error"
-          />
-        ) : null}
-      </View>
-    </ScreenChrome>
+      </ScreenChrome>
+      <ConfirmPurchaseModal
+        visible={showConfirmPurchase}
+        price={capturePrice}
+        balance={coinBalance > 0 ? coinBalance : 200}
+        itemName="Hazard"
+        category="Paint"
+        onConfirm={() => {
+          /* design-capture only — no spend RPC */
+        }}
+        onCancel={() => {
+          /* design-capture only */
+        }}
+        testID="customise-confirm-purchase"
+      />
+    </>
   );
 }
 
@@ -726,5 +822,24 @@ const styles = StyleSheet.create({
   },
   equip: {
     flex: 1,
+  },
+  coinToast: {
+    backgroundColor: '#F8E4D8',
+    borderColor: garageTag.error,
+    borderWidth: 2,
+    borderRadius: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 2,
+  },
+  coinToastTitle: {
+    color: garageTag.error,
+    fontWeight: '800',
+    fontSize: 14,
+  },
+  coinToastDetail: {
+    color: garageTag.graphite,
+    fontWeight: '600',
+    fontSize: 13,
   },
 });

@@ -118,6 +118,8 @@ function shortConfirmedResult(): ConfirmedFightResult {
     replayChecksum: 'm1-short-checksum',
     outcome: { reason: 'defeat', winner: 'player-hero', loser: 'opp-1' },
     xpAwarded: null,
+    coinsAwarded: null,
+    coinBalance: null,
     allowancesRemaining: null,
     utcDay: null,
     persistence: null,
