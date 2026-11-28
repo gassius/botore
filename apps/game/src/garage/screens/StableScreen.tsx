@@ -60,6 +60,9 @@ export function StableScreen(props: {
   const [retuneBuildOpen, setRetuneBuildOpen] = useState(false);
   const [retuneFree, setRetuneFree] = useState<CoreAttributes>({ ...DEFAULT_FREE_POINTS });
   const [retuneBusy, setRetuneBusy] = useState(false);
+  const [retuneError, setRetuneError] = useState<string | null>(null);
+  /** Once the player dismisses / completes retune for this character, do not re-open. */
+  const retuneDismissedFor = useRef<string | null>(null);
   const { homeCaptureScenario, muted, musicEnabled, effectsEnabled } = useFirstRun();
   const uiAudio = useTrialUiAudio({ muted, musicEnabled, effectsEnabled });
   const insets = useSafeAreaInsets();
@@ -106,12 +109,33 @@ export function StableScreen(props: {
   }, [homeCaptureScenario, ownedCount, cap]);
 
   // UX-3 D2: one-shot retune prompt on first open of an existing bot.
+  // Design-capture `home=retune` forces the prompt even when the fixture marked retune done.
   useEffect(() => {
     if (loadout.hydration !== 'ready' || !loadout.characterId) return;
-    if (!loadout.retuneAvailable) return;
+    if (!loadout.retuneAvailable) {
+      if (homeCaptureScenario !== 'retune') {
+        setRetunePromptOpen(false);
+      }
+      return;
+    }
     if (retuneBuildOpen) return;
+    if (retuneDismissedFor.current === loadout.characterId) return;
     setRetunePromptOpen(true);
-  }, [loadout.hydration, loadout.characterId, loadout.retuneAvailable, retuneBuildOpen]);
+  }, [
+    loadout.hydration,
+    loadout.characterId,
+    loadout.retuneAvailable,
+    retuneBuildOpen,
+    homeCaptureScenario,
+  ]);
+
+  useEffect(() => {
+    if (homeCaptureScenario === 'retune' && loadout.hydration === 'ready') {
+      setRetuneBuildOpen(false);
+      setRetunePromptOpen(true);
+      setRetuneError(null);
+    }
+  }, [homeCaptureScenario, loadout.hydration, loadout.characterId]);
 
   const hydrationKind =
     loadout.hydration === 'unavailable'
@@ -419,14 +443,25 @@ export function StableScreen(props: {
         visible={retunePromptOpen && !retuneBuildOpen}
         onKeepBalanced={() => {
           uiAudio.playCue('uiConfirm');
-          setRetunePromptOpen(false);
           const characterId = loadout.characterId;
           if (!characterId) return;
-          void retuneOwnedBot({ characterId, freePoints: { ...DEFAULT_FREE_POINTS } });
+          setRetuneBusy(true);
+          setRetuneError(null);
+          void retuneOwnedBot({ characterId, freePoints: { ...DEFAULT_FREE_POINTS } }).then((r) => {
+            setRetuneBusy(false);
+            if (r.ok) {
+              retuneDismissedFor.current = characterId;
+              setRetunePromptOpen(false);
+            } else {
+              uiAudio.playCue('uiError');
+              setRetuneError(r.message);
+            }
+          });
         }}
         onRetune={() => {
           uiAudio.playCue('uiConfirm');
           setRetunePromptOpen(false);
+          setRetuneError(null);
           setRetuneFree({ ...DEFAULT_FREE_POINTS });
           setRetuneBuildOpen(true);
         }}
@@ -437,10 +472,24 @@ export function StableScreen(props: {
         animationType="none"
         onRequestClose={() => {
           // System back = Keep Balanced if not saved.
-          setRetuneBuildOpen(false);
           const characterId = loadout.characterId;
-          if (!characterId) return;
-          void retuneOwnedBot({ characterId, freePoints: { ...DEFAULT_FREE_POINTS } });
+          if (!characterId) {
+            setRetuneBuildOpen(false);
+            return;
+          }
+          setRetuneBusy(true);
+          setRetuneError(null);
+          void retuneOwnedBot({ characterId, freePoints: { ...DEFAULT_FREE_POINTS } }).then((r) => {
+            setRetuneBusy(false);
+            if (r.ok) {
+              retuneDismissedFor.current = characterId;
+              setRetuneBuildOpen(false);
+              setRetunePromptOpen(false);
+            } else {
+              uiAudio.playCue('uiError');
+              setRetuneError(r.message);
+            }
+          });
         }}
       >
         <View style={styles.retuneBuild} testID="retune-build">
@@ -448,19 +497,47 @@ export function StableScreen(props: {
             title="Retune"
             onBack={() => {
               uiAudio.playCue('uiBack');
-              setRetuneBuildOpen(false);
               const characterId = loadout.characterId;
-              if (!characterId) return;
-              void retuneOwnedBot({ characterId, freePoints: { ...DEFAULT_FREE_POINTS } });
+              if (!characterId) {
+                setRetuneBuildOpen(false);
+                return;
+              }
+              setRetuneBusy(true);
+              setRetuneError(null);
+              void retuneOwnedBot({ characterId, freePoints: { ...DEFAULT_FREE_POINTS } }).then(
+                (r) => {
+                  setRetuneBusy(false);
+                  if (r.ok) {
+                    retuneDismissedFor.current = characterId;
+                    setRetuneBuildOpen(false);
+                    setRetunePromptOpen(false);
+                  } else {
+                    uiAudio.playCue('uiError');
+                    setRetuneError(r.message);
+                  }
+                },
+              );
             }}
           />
           <BuildSteppers
             free={retuneFree}
             onChangeFree={setRetuneFree}
+            frame={{
+              head: loadout.confirmedLoadout?.head ?? 'head-visor',
+              body: loadout.confirmedLoadout?.body ?? 'body-chassis',
+              legs: loadout.confirmedLoadout?.legs ?? 'legs-stock',
+            }}
             weaponId={loadout.confirmedLoadout?.weapon ?? 'weapon-sword'}
             mode="retune"
             testID="retune-build-steppers"
           />
+          {retuneError ? (
+            <StatusErrorBanner
+              title="Could not save retune."
+              detail={retuneError}
+              testID="retune-error"
+            />
+          ) : null}
           <PrimaryButton
             label={
               pointsLeft(retuneFree) > 0 ? 'Spend all 6 points' : retuneBusy ? 'Saving…' : 'Save'
@@ -470,13 +547,17 @@ export function StableScreen(props: {
               const characterId = loadout.characterId;
               if (!characterId) return;
               setRetuneBusy(true);
+              setRetuneError(null);
               void retuneOwnedBot({ characterId, freePoints: retuneFree }).then((r) => {
                 setRetuneBusy(false);
                 if (r.ok) {
                   uiAudio.playCue('uiConfirm');
+                  retuneDismissedFor.current = characterId;
                   setRetuneBuildOpen(false);
+                  setRetunePromptOpen(false);
                 } else {
                   uiAudio.playCue('uiError');
+                  setRetuneError(r.message);
                 }
               });
             }}

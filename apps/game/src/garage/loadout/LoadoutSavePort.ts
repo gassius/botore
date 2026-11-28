@@ -30,6 +30,8 @@ export type FighterAttributesResult =
       };
       readonly hp: number;
       readonly energy: number;
+      /** Server combat_rules_config flag — ToTT / chips only when combat-v2. */
+      readonly fightRulesVersion: string;
     }
   | { readonly ok: false; readonly code: string; readonly message: string };
 

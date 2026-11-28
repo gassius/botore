@@ -55,6 +55,7 @@ type FighterAttrSnap = {
   readonly sec: SecondaryAttributes;
   readonly hp: number;
   readonly energy: number;
+  readonly fightRulesVersion: string;
 };
 
 function capturePoseMode(): DesignCapturePoseCompare | null {
@@ -236,6 +237,8 @@ export function ConfirmFightScreen(props: {
         return;
       }
       // Design-capture: deterministic Balanced+sword vs Evader+spear (UX-1 §5).
+      // Capture fixture forces fightRulesVersion=combat-v2 so ToTT stills render
+      // while the live flag stays combat-v1.
       if (isDesignCaptureEnabled()) {
         const you = previewFighterV2({
           characterId: 'capture-you',
@@ -254,8 +257,20 @@ export function ConfirmFightScreen(props: {
           },
         });
         if (!cancelled) {
-          setYouAttrs({ core: you.core, sec: you.sec, hp: you.hp, energy: you.energy });
-          setThemAttrs({ core: them.core, sec: them.sec, hp: them.hp, energy: them.energy });
+          setYouAttrs({
+            core: you.core,
+            sec: you.sec,
+            hp: you.hp,
+            energy: you.energy,
+            fightRulesVersion: 'combat-v2',
+          });
+          setThemAttrs({
+            core: them.core,
+            sec: them.sec,
+            hp: them.hp,
+            energy: them.energy,
+            fightRulesVersion: 'combat-v2',
+          });
         }
         return;
       }
@@ -268,12 +283,24 @@ export function ConfirmFightScreen(props: {
       if (cancelled) return;
       setYouAttrs(
         youRes.ok
-          ? { core: youRes.core, sec: youRes.sec, hp: youRes.hp, energy: youRes.energy }
+          ? {
+              core: youRes.core,
+              sec: youRes.sec,
+              hp: youRes.hp,
+              energy: youRes.energy,
+              fightRulesVersion: youRes.fightRulesVersion,
+            }
           : null,
       );
       setThemAttrs(
         themRes.ok
-          ? { core: themRes.core, sec: themRes.sec, hp: themRes.hp, energy: themRes.energy }
+          ? {
+              core: themRes.core,
+              sec: themRes.sec,
+              hp: themRes.hp,
+              energy: themRes.energy,
+              fightRulesVersion: themRes.fightRulesVersion,
+            }
           : null,
       );
     }
@@ -572,7 +599,10 @@ export function ConfirmFightScreen(props: {
                 ))}
               </View>
 
-              {youAttrs && themAttrs ? (
+              {youAttrs &&
+              themAttrs &&
+              youAttrs.fightRulesVersion === 'combat-v2' &&
+              themAttrs.fightRulesVersion === 'combat-v2' ? (
                 <View style={styles.attrBlock} testID="confirm-attr-block">
                   <SecondaryComparePanel you={youAttrs.sec} them={themAttrs.sec} />
                   <CoreStrip

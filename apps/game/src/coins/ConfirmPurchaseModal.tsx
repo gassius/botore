@@ -3,6 +3,9 @@
  */
 import React from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
+import type { SecondaryAttributes } from '@botore/domain';
+import { SecondaryBeforeAfter } from '../attributes/CustomiseStatsPanel';
+import { StatChip } from '../attributes/StatChip';
 import { GaragePanel } from '../garage-tag/GaragePanel';
 import { PrimaryButton } from '../garage-tag/PrimaryButton';
 import { SecondaryButton } from '../garage-tag/SecondaryButton';
@@ -20,6 +23,11 @@ export type ConfirmPurchaseModalProps = {
   onConfirm: () => void;
   onCancel: () => void;
   testID?: string;
+  /** UX-2: full-name chips for the part (up to 4). */
+  readonly statChips?: readonly { id: string; delta: number }[];
+  /** UX-2: six secondaries before → after. */
+  readonly secondaryBefore?: SecondaryAttributes;
+  readonly secondaryAfter?: SecondaryAttributes;
 };
 
 export function ConfirmPurchaseModal({
@@ -31,6 +39,9 @@ export function ConfirmPurchaseModal({
   onConfirm,
   onCancel,
   testID = 'confirm-purchase',
+  statChips,
+  secondaryBefore,
+  secondaryAfter,
 }: ConfirmPurchaseModalProps): React.ReactElement | null {
   if (!visible) return null;
 
@@ -56,6 +67,22 @@ export function ConfirmPurchaseModal({
           </Text>
 
           <CoinPrice price={price} balance={balance} size="modal" testID={`${testID}-price`} />
+
+          {statChips && statChips.length > 0 ? (
+            <View style={styles.chips} testID={`${testID}-chips`}>
+              {statChips.slice(0, 4).map((c) => (
+                <StatChip key={c.id} id={c.id as never} delta={c.delta} variant="modal" />
+              ))}
+            </View>
+          ) : null}
+
+          {secondaryBefore && secondaryAfter ? (
+            <SecondaryBeforeAfter
+              before={secondaryBefore}
+              after={secondaryAfter}
+              testID={`${testID}-secondaries`}
+            />
+          ) : null}
 
           <Text style={styles.after} allowFontScaling testID={`${testID}-after`}>
             {coinCopy.balanceAfter(after)}
@@ -127,6 +154,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginTop: 14,
     marginBottom: 20,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 12,
   },
   actions: {
     flexDirection: 'row',

@@ -55,6 +55,7 @@ import type { AnimationCommand } from '../../replay-playback';
 import type { ReplayPresentationState } from '../../replay/playbackState';
 import type { PlaybackUiState } from '../../replay/playbackControl';
 import { isDesignCaptureEnabled, isLiveFightCaptureEnabled } from '../../design-capture';
+import { peekCaptureIntent } from '../../design-capture/captureIntentState';
 import { resolveFirstRunConfirmedResult } from '../../replay/resolveSessionResult';
 import { useGarageSession } from '../../garage/LoadoutSessionContext';
 import { readSupabasePublicConfig } from '../../garage/auth/supabasePublicConfig';
@@ -349,25 +350,32 @@ export function ReplaySlot(): React.ReactElement {
     fighters,
   });
   const farName = fighterDisplayName(fighters[1]?.characterId, fighters);
-  const combatV2 = confirmed.replay.rulesVersion === 'combat-v2';
-  const hudBelowInset = combatV2 ? FIGHT_VIEW_HUD_BELOW_INSET_V2 : FIGHT_VIEW_HUD_BELOW_INSET;
+  // Design-capture `home=hud-v2`: force combat-v2 HUD (energy + TIRED/SHAKEN)
+  // while the live rules flag stays combat-v1.
+  const forceHudV2 = isDesignCaptureEnabled() && peekCaptureIntent().homeScenario === 'hud-v2';
+  const showCombatV2Hud = forceHudV2 || confirmed.replay.rulesVersion === 'combat-v2';
+  const hudBelowInset = showCombatV2Hud
+    ? FIGHT_VIEW_HUD_BELOW_INSET_V2
+    : FIGHT_VIEW_HUD_BELOW_INSET;
 
   const arenaOverlay = (
     <>
       {!showResultOverlay ? (
         <FightViewHud
           topInset={topInset}
-          combatV2={combatV2}
+          combatV2={showCombatV2Hud}
           near={{
             botName: nearName,
             ownerLabel: 'You',
             hp: hp.near,
             fillColor: garageTag.oxide,
+            ...(showCombatV2Hud ? { energy: 18, maxEnergy: 100, tired: true, shaken: 1 } : {}),
           }}
           far={{
             botName: farName,
             hp: hp.far,
             fillColor: garageTag.petrol,
+            ...(showCombatV2Hud ? { energy: 72, maxEnergy: 100, tired: false, shaken: 0 } : {}),
           }}
         />
       ) : null}

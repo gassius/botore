@@ -688,6 +688,7 @@ export class SupabaseLoadoutSaveAdapter implements LoadoutSavePort {
         sec: parsed.sec,
         hp: parsed.hp,
         energy: parsed.energy,
+        fightRulesVersion: parsed.fightRulesVersion ?? 'combat-v1',
       };
     } catch (err) {
       return {

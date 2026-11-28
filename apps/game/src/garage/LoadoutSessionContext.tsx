@@ -119,6 +119,7 @@ export type GarageSessionContextValue = {
         };
         hp: number;
         energy: number;
+        fightRulesVersion: string;
       }
     | { ok: false; code: string; message: string }
   >;

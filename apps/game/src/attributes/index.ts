@@ -49,3 +49,9 @@ export { SecondaryComparePanel, type SecondaryComparePanelProps } from './Second
 export { CoreStrip, type CoreStripProps } from './CoreStrip';
 export { BuildSteppers, applyPreset, type BuildSteppersProps } from './BuildSteppers';
 export { RetunePrompt, type RetunePromptProps } from './RetunePrompt';
+export {
+  CustomiseStatsPanel,
+  SecondaryBeforeAfter,
+  type CustomiseStatsPanelProps,
+  type CustomiseStatsPanelMode,
+} from './CustomiseStatsPanel';

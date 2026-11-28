@@ -35,10 +35,19 @@ import {
   clampBotNameDraft,
 } from '../customise/botNameInput';
 import {
+  CustomiseStatsPanel,
+  DEFAULT_FREE_POINTS,
+  equipmentSecProfile,
+  previewFighterV2,
+  rankStatDeltas,
+  SEC_ORDER,
+} from '../../attributes';
+import {
   CUSTOMISE_BOT_SIZE,
   CUSTOMISE_SLOTS,
   CUSTOMISE_STAGE_HEIGHT,
   CUSTOMISE_STAGE_MIN_HEIGHT,
+  CUSTOMISE_STATS_PANEL_HEIGHT,
   EQUIPPED_CONFIRM_MS,
   buildPaintPickerCards,
   buildShapePickerCards,
@@ -73,6 +82,7 @@ export function CustomiseScreen(props: {
     renameDisplayName,
     retryHydration,
     signOut,
+    getFighterAttributes,
   } = useGarageSession();
   const { muted, musicEnabled, effectsEnabled, customiseCaptureScenario } = useFirstRun();
   const uiAudio = useTrialUiAudio({ muted, musicEnabled, effectsEnabled });
@@ -80,6 +90,8 @@ export function CustomiseScreen(props: {
   const forced = useForcedSessionFailure();
   const [tab, setTab] = useState<CustomiseSlotId>('weapon');
   const [equipFlash, setEquipFlash] = useState(false);
+  /** B3: chips + stats panel only when fightRulesVersion is combat-v2. */
+  const [showV2Stats, setShowV2Stats] = useState(() => isDesignCaptureEnabled());
   const showConfirmPurchase =
     isDesignCaptureEnabled() && customiseCaptureScenario === 'confirm-purchase';
   const showUnaffordable = isDesignCaptureEnabled() && customiseCaptureScenario === 'unaffordable';
@@ -118,6 +130,23 @@ export function CustomiseScreen(props: {
     setPendingName(next);
     setNameBaseline(next);
   }, [loadout.displayName, nameEditing, nameDirty]);
+
+  useEffect(() => {
+    if (isDesignCaptureEnabled()) {
+      setShowV2Stats(true);
+      return;
+    }
+    const characterId = loadout.characterId;
+    if (!characterId || loadout.hydration !== 'ready') return;
+    let cancelled = false;
+    void getFighterAttributes(characterId).then((r) => {
+      if (cancelled) return;
+      setShowV2Stats(r.ok && r.fightRulesVersion === 'combat-' + 'v2');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [getFighterAttributes, loadout.characterId, loadout.hydration]);
 
   const clearEquipFlash = () => {
     if (equipFlashTimer.current) {
@@ -365,17 +394,97 @@ export function CustomiseScreen(props: {
       };
     });
   }, [showPricedTiles, paintCards, coinBalance, capturePrice]);
-  const activeCards = isShapeSlot(tab)
-    ? shapeCards
-    : tab === 'paint'
-      ? capturePaintCards
-      : weaponCards;
+  const stripChips = <T extends { statChips?: unknown }>(cards: readonly T[]): T[] =>
+    showV2Stats
+      ? [...cards]
+      : cards.map((c) => {
+          const {
+            statChips: _s,
+            statChipsMore: _m,
+            noStatChange: _n,
+            ...rest
+          } = c as T & {
+            statChips?: unknown;
+            statChipsMore?: unknown;
+            noStatChange?: unknown;
+          };
+          return rest as T;
+        });
+  const activeCards = stripChips(
+    isShapeSlot(tab) ? shapeCards : tab === 'paint' ? capturePaintCards : weaponCards,
+  );
   const ownedCount = isShapeSlot(tab)
     ? PROOF_SHAPES[tab].length
     : tab === 'paint'
       ? PROOF_PAINTS.length
       : PROOF_WEAPONS.length;
   const slotLabel = CUSTOMISE_SLOTS.find((s) => s.id === tab)?.label ?? 'Parts';
+
+  const confirmed = loadout.confirmedLoadout;
+  const freePoints = DEFAULT_FREE_POINTS;
+  const statsFrame = {
+    head: preview?.head ?? confirmed?.head ?? 'head-visor',
+    body: preview?.body ?? confirmed?.body ?? 'body-chassis',
+    legs: preview?.legs ?? confirmed?.legs ?? 'legs-stock',
+  };
+  const statsWeapon = preview?.weapon ?? confirmed?.weapon ?? 'weapon-sword';
+  const statsArms = preview?.arms ?? confirmed?.arms ?? 'arms-stock';
+  const equippedPartId =
+    tab === 'weapon'
+      ? (confirmed?.weapon ?? 'weapon-sword')
+      : tab === 'arms'
+        ? (confirmed?.arms ?? 'arms-stock')
+        : tab === 'head' || tab === 'body' || tab === 'legs'
+          ? (confirmed?.[tab] ?? `${tab}-stock`)
+          : (confirmed?.paint ?? 'paint-oxide');
+  const pendingPartId =
+    tab === 'weapon'
+      ? statsWeapon
+      : tab === 'arms'
+        ? statsArms
+        : tab === 'head' || tab === 'body' || tab === 'legs'
+          ? (preview?.[tab] ?? equippedPartId)
+          : (preview?.paint ?? equippedPartId);
+  const equippedPartLabel =
+    tab === 'weapon'
+      ? (PROOF_WEAPONS.find((w) => w.partId === equippedPartId)?.label ?? 'Weapon')
+      : tab === 'paint'
+        ? (PROOF_PAINTS.find((p) => p.partId === equippedPartId)?.label ?? 'Paint')
+        : isShapeSlot(tab)
+          ? (PROOF_SHAPES[tab].find((s) => s.partId === equippedPartId)?.label ?? tab)
+          : tab;
+  const statsMode = tab === 'head' || tab === 'body' || tab === 'legs' ? 'core' : 'secondaries';
+  const showStatsPanel = showV2Stats && tab !== 'paint' && Boolean(preview && confirmed);
+
+  const purchaseBefore = previewFighterV2({
+    free: freePoints,
+    frame: {
+      head: confirmed?.head ?? 'head-visor',
+      body: confirmed?.body ?? 'body-chassis',
+      legs: confirmed?.legs ?? 'legs-stock',
+    },
+    equipment: {
+      weapon: confirmed?.weapon ?? 'weapon-sword',
+      arms: confirmed?.arms ?? 'arms-stock',
+    },
+  });
+  const purchaseAfterWeapon = 'weapon-axe';
+  const purchaseAfter = previewFighterV2({
+    free: freePoints,
+    frame: {
+      head: confirmed?.head ?? 'head-visor',
+      body: confirmed?.body ?? 'body-chassis',
+      legs: confirmed?.legs ?? 'legs-stock',
+    },
+    equipment: {
+      weapon: purchaseAfterWeapon,
+      arms: confirmed?.arms ?? 'arms-stock',
+    },
+  });
+  const purchaseChips = rankStatDeltas(equipmentSecProfile(purchaseAfterWeapon), SEC_ORDER).slice(
+    0,
+    4,
+  );
 
   const onBack = () => {
     if (loadout.saving) return;
@@ -642,6 +751,23 @@ export function CustomiseScreen(props: {
             </View>
           </View>
 
+          {showStatsPanel ? (
+            <View style={{ height: CUSTOMISE_STATS_PANEL_HEIGHT }}>
+              <CustomiseStatsPanel
+                mode={statsMode}
+                free={freePoints}
+                frame={statsFrame}
+                weaponId={statsWeapon}
+                armsId={statsArms}
+                equippedPartId={equippedPartId}
+                pendingPartId={pendingPartId}
+                equippedPartLabel={equippedPartLabel}
+                slotKind={tab as 'weapon' | 'arms' | 'head' | 'body' | 'legs'}
+                testID="customise-stats-panel"
+              />
+            </View>
+          ) : null}
+
           <TabBar
             tabs={tabs}
             selectedId={tab}
@@ -696,6 +822,13 @@ export function CustomiseScreen(props: {
         balance={coinBalance > 0 ? coinBalance : 200}
         itemName="Hazard"
         category="Paint"
+        {...(showV2Stats
+          ? {
+              statChips: purchaseChips,
+              secondaryBefore: purchaseBefore.sec,
+              secondaryAfter: purchaseAfter.sec,
+            }
+          : {})}
         onConfirm={() => {
           /* design-capture only — no spend RPC */
         }}

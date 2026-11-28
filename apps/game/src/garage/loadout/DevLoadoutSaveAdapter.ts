@@ -76,8 +76,11 @@ export class DevLoadoutSaveAdapter implements LoadoutSavePort {
   private activeCharacterId = PROOF_CHARACTER_ID;
   private readonly ownedOrder: string[] = [PROOF_CHARACTER_ID];
   private ownedParts = new Set<string>(DEV_STARTER_OWNED_PARTS);
-  private retuneFlags = new Map<string, boolean>();
+  /** Fixture bots default retune done (false) so Stable capture is not covered. */
+  private retuneFlags = new Map<string, boolean>([[PROOF_CHARACTER_ID, false]]);
   private freePointsById = new Map<string, FreePointsPayload>();
+  /** combat_rules_config stand-in for getFighterAttributes.fightRulesVersion. */
+  private fightRulesVersion = 'combat-v1';
   private nameSuggestCursor = 0;
   forceFailNext = false;
   forceFailNextRename = false;
@@ -117,7 +120,7 @@ export class DevLoadoutSaveAdapter implements LoadoutSavePort {
           displayName: this.names.get(id) ?? this.extraOwned.displayName,
           botoreName: 'Dev Player',
           rulesVersion: 'combat-v2',
-          retuneAvailable: this.retuneFlags.get(id) ?? true,
+          retuneAvailable: this.retuneFlags.get(id) ?? false,
           freePoints: this.freePointsById.get(id) ?? { ...DEFAULT_FREE_POINTS },
         },
       };
@@ -129,7 +132,7 @@ export class DevLoadoutSaveAdapter implements LoadoutSavePort {
         displayName: this.names.get(this.activeCharacterId) ?? PROOF_DISPLAY_NAME,
         botoreName: 'Dev Player',
         rulesVersion: 'combat-v2',
-        retuneAvailable: this.retuneFlags.get(this.activeCharacterId) ?? true,
+        retuneAvailable: this.retuneFlags.get(this.activeCharacterId) ?? false,
         freePoints: this.freePointsById.get(this.activeCharacterId) ?? { ...DEFAULT_FREE_POINTS },
       },
     };
@@ -421,6 +424,13 @@ export class DevLoadoutSaveAdapter implements LoadoutSavePort {
       sec: snap.sec,
       hp: snap.hp,
       energy: snap.energy,
+      // DEV default stays combat-v1 unless a capture fixture flips the flag.
+      fightRulesVersion: this.fightRulesVersion,
     };
+  }
+
+  /** Test / design-capture: force the combat rules flag returned by getFighterAttributes. */
+  setFightRulesVersion(version: string): void {
+    this.fightRulesVersion = version;
   }
 }

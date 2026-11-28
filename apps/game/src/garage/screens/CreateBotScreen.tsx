@@ -121,6 +121,19 @@ export function CreateBotScreen(props: {
     };
   }, []);
 
+  // Design-capture CreateBot:build — jump to Build presets once a name exists.
+  useEffect(() => {
+    if (!isDesignCaptureEnabled()) return;
+    if (peekCaptureIntent().homeScenario !== 'build') return;
+    if (showAtCap) return;
+    if (!trimmed) {
+      setName('Chispa');
+      setNameReady(true);
+      return;
+    }
+    setStep('build');
+  }, [showAtCap, trimmed]);
+
   const rollName = useCallback(async () => {
     try {
       const suggested = await suggestBotName();

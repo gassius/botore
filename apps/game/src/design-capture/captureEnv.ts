@@ -69,10 +69,12 @@ export type DesignCaptureCustomiseScenario =
   | 'priced';
 
 /**
- * E5/D5/D6: Ludus home + Create Bot capture stills
- * (More sheet / bot card / Create slot / Create Bot at-cap).
+ * E5/D5/D6 + ENG-4: Ludus home + Create Bot capture stills
+ * (More sheet / bot card / Create slot / Create Bot at-cap /
+ * Retune prompt / Create Bot Build step).
  */
-export type DesignCaptureHomeScenario = 'more' | 'bot' | 'create-slot' | 'at-cap';
+export type DesignCaptureHomeScenario =
+  'more' | 'bot' | 'create-slot' | 'at-cap' | 'retune' | 'build' | 'hud-v2';
 
 /**
  * E3 fight-quota capture stills (Opponents + Confirm).
@@ -226,6 +228,9 @@ export function parseDesignCaptureHomeScenario(
   if (v === 'bot' || v === 'ludus' || v === 'carousel') return 'bot';
   if (v === 'create-slot' || v === 'create' || v === 'create_slot') return 'create-slot';
   if (v === 'at-cap' || v === 'at_cap' || v === 'full' || v === 'cap') return 'at-cap';
+  if (v === 'retune' || v === 'retune-prompt' || v === 'retune_prompt') return 'retune';
+  if (v === 'build' || v === 'create-build' || v === 'create_build') return 'build';
+  if (v === 'hud-v2' || v === 'hud_v2' || v === 'hudv2' || v === 'energy') return 'hud-v2';
   return null;
 }
 
