@@ -104,18 +104,20 @@ console.log('vendored @botore/replay');
 
 // --- combat-engine ----------------------------------------------------------
 {
+  const importMap = {
+    "'@botore/rng'": "'../rng/index.js'",
+    '"@botore/rng"': '"../rng/index.js"',
+    "'@botore/replay'": "'../replay/index.js'",
+    '"@botore/replay"': '"../replay/index.js"',
+  };
   const raw = readFileSync(join(root, 'packages/combat-engine/dist/index.js'), 'utf8');
-  writeJs(
-    'combat-engine/index.js',
-    rewriteImports(raw, {
-      "'@botore/rng'": "'../rng/index.js'",
-      '"@botore/rng"': '"../rng/index.js"',
-      "'@botore/replay'": "'../replay/index.js'",
-      '"@botore/replay"': '"../replay/index.js"',
-    }),
-  );
+  writeJs('combat-engine/index.js', rewriteImports(raw, importMap));
+  const v2Path = join(root, 'packages/combat-engine/dist/v2.js');
+  if (!existsSync(v2Path)) fail(`missing ${v2Path}`);
+  const rawV2 = readFileSync(v2Path, 'utf8');
+  writeJs('combat-engine/v2.js', rewriteImports(rawV2, importMap));
 }
-console.log('vendored @botore/combat-engine');
+console.log('vendored @botore/combat-engine (index.js + v2.js)');
 
 writeFileSync(
   join(outRoot, 'package.json'),

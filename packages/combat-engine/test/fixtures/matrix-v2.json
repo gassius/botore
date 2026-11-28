@@ -1,0 +1,549 @@
+{
+  "cells": {
+    "Balanced|Bruiser": {
+      "median": 19,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 48.965
+    },
+    "Balanced|Brute": {
+      "median": 16,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 41.665
+    },
+    "Balanced|Evader": {
+      "median": 19,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 37.365
+    },
+    "Balanced|Glass-AGI": {
+      "median": 18,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 36.075
+    },
+    "Balanced|Glass-SPD": {
+      "median": 18,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 37.09
+    },
+    "Balanced|Glass-STA": {
+      "median": 26,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 58.94
+    },
+    "Balanced|Glass-STR": {
+      "median": 14,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 47.49
+    },
+    "Balanced|Striker": {
+      "median": 19,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 44.715
+    },
+    "Balanced|Tank": {
+      "median": 22,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 51.715
+    },
+    "Bruiser|Balanced": {
+      "median": 19,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 50.57
+    },
+    "Bruiser|Brute": {
+      "median": 15,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 42.5
+    },
+    "Bruiser|Evader": {
+      "median": 18,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 38.63
+    },
+    "Bruiser|Glass-AGI": {
+      "median": 18,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 35.77
+    },
+    "Bruiser|Glass-SPD": {
+      "median": 17,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 44.005
+    },
+    "Bruiser|Glass-STA": {
+      "median": 25,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 61.325
+    },
+    "Bruiser|Glass-STR": {
+      "median": 13,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 48.01
+    },
+    "Bruiser|Striker": {
+      "median": 18,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 49.255
+    },
+    "Bruiser|Tank": {
+      "median": 21,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 51.625
+    },
+    "Brute|Balanced": {
+      "median": 16,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 57.21
+    },
+    "Brute|Bruiser": {
+      "median": 15,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 57.485
+    },
+    "Brute|Evader": {
+      "median": 15,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 46.445
+    },
+    "Brute|Glass-AGI": {
+      "median": 15,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 43.085
+    },
+    "Brute|Glass-SPD": {
+      "median": 14,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 54.225
+    },
+    "Brute|Glass-STA": {
+      "median": 21,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 63.315
+    },
+    "Brute|Glass-STR": {
+      "median": 11,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 53.65
+    },
+    "Brute|Striker": {
+      "median": 15,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 58.36
+    },
+    "Brute|Tank": {
+      "median": 17,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 58.19
+    },
+    "Evader|Balanced": {
+      "median": 19,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 62.395
+    },
+    "Evader|Bruiser": {
+      "median": 18,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 61.335
+    },
+    "Evader|Brute": {
+      "median": 15,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 54.2
+    },
+    "Evader|Glass-AGI": {
+      "median": 17,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 51.325
+    },
+    "Evader|Glass-SPD": {
+      "median": 17,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 41.47
+    },
+    "Evader|Glass-STA": {
+      "median": 24,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 69.465
+    },
+    "Evader|Glass-STR": {
+      "median": 14,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 56.395
+    },
+    "Evader|Striker": {
+      "median": 18,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 52.795
+    },
+    "Evader|Tank": {
+      "median": 20,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 64.61
+    },
+    "Glass-AGI|Balanced": {
+      "median": 18,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 63.595
+    },
+    "Glass-AGI|Bruiser": {
+      "median": 18,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 63.665
+    },
+    "Glass-AGI|Brute": {
+      "median": 15,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 56.465
+    },
+    "Glass-AGI|Evader": {
+      "median": 17,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 48.57
+    },
+    "Glass-AGI|Glass-SPD": {
+      "median": 17,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 40.815
+    },
+    "Glass-AGI|Glass-STA": {
+      "median": 24,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 68.335
+    },
+    "Glass-AGI|Glass-STR": {
+      "median": 14,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 59.79
+    },
+    "Glass-AGI|Striker": {
+      "median": 18,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 51.84
+    },
+    "Glass-AGI|Tank": {
+      "median": 20,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 65.955
+    },
+    "Glass-SPD|Balanced": {
+      "median": 18,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 62.77
+    },
+    "Glass-SPD|Bruiser": {
+      "median": 17,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 55.695
+    },
+    "Glass-SPD|Brute": {
+      "median": 14,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 46.35
+    },
+    "Glass-SPD|Evader": {
+      "median": 17,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 58.295
+    },
+    "Glass-SPD|Glass-AGI": {
+      "median": 17,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 59.375
+    },
+    "Glass-SPD|Glass-STA": {
+      "median": 24,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 71.585
+    },
+    "Glass-SPD|Glass-STR": {
+      "median": 13,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 44.415
+    },
+    "Glass-SPD|Striker": {
+      "median": 18,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 59.21
+    },
+    "Glass-SPD|Tank": {
+      "median": 20,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 60.23
+    },
+    "Glass-STA|Balanced": {
+      "median": 26,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 40.81
+    },
+    "Glass-STA|Bruiser": {
+      "median": 25,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 39.345
+    },
+    "Glass-STA|Brute": {
+      "median": 21,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 36.535
+    },
+    "Glass-STA|Evader": {
+      "median": 24,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 31.325
+    },
+    "Glass-STA|Glass-AGI": {
+      "median": 24,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 31.83
+    },
+    "Glass-STA|Glass-SPD": {
+      "median": 24,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 28.925
+    },
+    "Glass-STA|Glass-STR": {
+      "median": 20,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 47.79
+    },
+    "Glass-STA|Striker": {
+      "median": 25,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 37.325
+    },
+    "Glass-STA|Tank": {
+      "median": 28,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 41.17
+    },
+    "Glass-STR|Balanced": {
+      "median": 14,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 51.07
+    },
+    "Glass-STR|Bruiser": {
+      "median": 13,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 51.845
+    },
+    "Glass-STR|Brute": {
+      "median": 11,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 46.325
+    },
+    "Glass-STR|Evader": {
+      "median": 14,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 43.635
+    },
+    "Glass-STR|Glass-AGI": {
+      "median": 14,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 40.075
+    },
+    "Glass-STR|Glass-SPD": {
+      "median": 13,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 55.845
+    },
+    "Glass-STR|Glass-STA": {
+      "median": 20,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 51.545
+    },
+    "Glass-STR|Striker": {
+      "median": 14,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 56.305
+    },
+    "Glass-STR|Tank": {
+      "median": 16,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 49.485
+    },
+    "Striker|Balanced": {
+      "median": 19,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 55.935
+    },
+    "Striker|Bruiser": {
+      "median": 18,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 50.26
+    },
+    "Striker|Brute": {
+      "median": 15,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 41.645
+    },
+    "Striker|Evader": {
+      "median": 18,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 47.635
+    },
+    "Striker|Glass-AGI": {
+      "median": 18,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 47.6
+    },
+    "Striker|Glass-SPD": {
+      "median": 18,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 40.06
+    },
+    "Striker|Glass-STA": {
+      "median": 25,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 63.58
+    },
+    "Striker|Glass-STR": {
+      "median": 14,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 44.205
+    },
+    "Striker|Tank": {
+      "median": 21,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 55.25
+    },
+    "Tank|Balanced": {
+      "median": 22,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 48.11
+    },
+    "Tank|Bruiser": {
+      "median": 20,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 48.735
+    },
+    "Tank|Brute": {
+      "median": 17,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 41.635
+    },
+    "Tank|Evader": {
+      "median": 20,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 35.295
+    },
+    "Tank|Glass-AGI": {
+      "median": 20,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 34.13
+    },
+    "Tank|Glass-SPD": {
+      "median": 20,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 40.1
+    },
+    "Tank|Glass-STA": {
+      "median": 29,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 58.815
+    },
+    "Tank|Glass-STR": {
+      "median": 16,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 50.315
+    },
+    "Tank|Striker": {
+      "median": 21,
+      "n": 20000,
+      "timeoutPct": 0.0,
+      "winPct": 45.55
+    }
+  },
+  "n": 20000,
+  "note": "Statistical reference for \u00b11.5 pp TS matrix check (AC6). Not sha256 parity.",
+  "rng": "random.Random",
+  "rulesVersion": "combat-v2",
+  "version": 1
+}
