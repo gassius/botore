@@ -7,9 +7,11 @@
 /**
  * @param {number} status
  * @param {unknown} body
+ * @param {{ expectedRulesVersion?: 'combat-v1' | 'combat-v2' }} [opts]
  * @returns {{ action: 'ok' | 'skip' | 'fail', reason?: string }}
  */
-export function classifyCombatSmokeResponse(status, body) {
+export function classifyCombatSmokeResponse(status, body, opts = {}) {
+  const expectedRulesVersion = opts.expectedRulesVersion ?? 'combat-v1';
   if (status === 404) {
     return { action: 'skip', reason: 'unserved' };
   }
@@ -40,8 +42,11 @@ export function classifyCombatSmokeResponse(status, body) {
   if (!Array.isArray(r.events) || r.events.length === 0) {
     return { action: 'fail', reason: 'missing semantic events' };
   }
-  if (r.rulesVersion !== 'combat-v1') {
+  if (r.rulesVersion !== expectedRulesVersion) {
     return { action: 'fail', reason: 'rulesVersion' };
+  }
+  if (b.rulesVersion !== expectedRulesVersion) {
+    return { action: 'fail', reason: 'body.rulesVersion' };
   }
   if (typeof b.seed !== 'string' || !/^[0-9a-f]{64}$/.test(b.seed)) {
     return { action: 'fail', reason: 'seed shape' };

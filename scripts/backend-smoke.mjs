@@ -1057,6 +1057,76 @@ try {
     } else {
       console.log('SMOKE-OK edge function /functions/v1/combat-v1');
     }
+
+    // ENG-3: one v2 fight with flag flip; always restore combat-v1 afterwards.
+    const day = psql(`select (now() at time zone 'utc')::date`);
+    try {
+      psql(`
+        update public.fight_allowances set used_at = null
+         where account_id='${DEV_ACCOUNT_ID}' and utc_day='${day}'::date;
+        insert into public.fight_quota_state (account_id, stored_count, recharge_anchor_at, updated_at)
+        values ('${DEV_ACCOUNT_ID}', 3, null, now())
+        on conflict (account_id) do update
+          set stored_count = 3, recharge_anchor_at = null, updated_at = now();
+      `);
+      const flip = psql(`
+        select public.set_active_rules_version('combat-v2')::text
+          from (select set_config('request.jwt.claim.role','service_role',true)) as _auth;
+      `);
+      let flipBody;
+      try {
+        flipBody = JSON.parse(flip);
+      } catch {
+        fail(`set_active_rules_version(combat-v2) did not return JSON: ${flip}`);
+      }
+      if (!flipBody.ok) fail(`set_active_rules_version(combat-v2) not ok: ${flip}`);
+
+      const v2Res = await fetch(`${SUPABASE_URL}/functions/v1/combat-v1`, {
+        method: 'POST',
+        headers: {
+          apikey: ANON_KEY || 'smoke',
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': `smoke-edge-v2-${Date.now()}`,
+        },
+        body: JSON.stringify({ opponentId: 'opp-sir-bot' }),
+        signal: AbortSignal.timeout(15000),
+      });
+      let v2Body = null;
+      try {
+        v2Body = await v2Res.json();
+      } catch {
+        if (v2Res.ok) fail('edge combat-v2 returned non-JSON success body');
+      }
+      const v2Verdict = classifyCombatSmokeResponse(v2Res.status, v2Body, {
+        expectedRulesVersion: 'combat-v2',
+      });
+      if (v2Verdict.action !== 'ok') {
+        const detail =
+          v2Body && typeof v2Body === 'object'
+            ? ` body=${JSON.stringify(v2Body).slice(0, 300)}`
+            : '';
+        fail(`edge combat-v2 ${v2Verdict.reason}${detail}`);
+      }
+      console.log('SMOKE-OK edge function combat-v2 (flag flip)');
+    } finally {
+      const restore = psql(`
+        select public.set_active_rules_version('combat-v1')::text
+          from (select set_config('request.jwt.claim.role','service_role',true)) as _auth;
+      `);
+      let restoreBody;
+      try {
+        restoreBody = JSON.parse(restore);
+      } catch {
+        fail(`restore set_active_rules_version(combat-v1) bad JSON: ${restore}`);
+      }
+      if (!restoreBody.ok) fail(`restore combat-v1 failed: ${restore}`);
+      const active = psql(`select active_rules_version from public.combat_rules_config limit 1`);
+      if (active !== 'combat-v1') {
+        fail(`smoke left flag at ${active}; expected combat-v1`);
+      }
+      console.log('SMOKE-OK combat rules flag restored to combat-v1');
+    }
   }
 } catch (err) {
   // fetch network / timeout only — Auth fixture / HTTP failures use fail()

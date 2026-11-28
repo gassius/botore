@@ -4116,7 +4116,7 @@ begin
   perform tests.assert(
     has_function_privilege(
       'authenticated',
-      'public.create_owned_character(text, text, text)',
+      'public.create_owned_character(text, text, text, jsonb)',
       'EXECUTE'
     ),
     'authenticated EXECUTE create_owned_character'
@@ -4140,7 +4140,7 @@ begin
     'cap trigger locks account for update'
   );
   perform tests.assert(
-    pg_get_functiondef('public.create_owned_character(text, text, text)'::regprocedure)
+    pg_get_functiondef('public.create_owned_character(text, text, text, jsonb)'::regprocedure)
       ~* 'for update',
     'create_owned_character locks account for update'
   );
@@ -5716,3 +5716,6 @@ begin
   perform set_config('request.jwt.claim.sub', '', true);
   perform set_config('request.jwt.claim.role', '', true);
 end $$;
+
+-- ENG-3 combat-v2
+\ir eng3-combat-v2.sql

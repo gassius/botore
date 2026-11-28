@@ -226,6 +226,26 @@ describe('validateBuildBudget', () => {
     expect(result.errors.map((e) => e.code)).toContain('free_points_sum');
   });
 
+  it('returns free_points_sum for a negative free value', () => {
+    const result = validateBuildBudget({
+      frame: STOCK_FRAME,
+      free: { str: -1, spd: 3, agi: 2, sta: 2 },
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors.map((e) => e.code)).toContain('free_points_sum');
+  });
+
+  it('returns free_points_sum for a fractional free value', () => {
+    const result = validateBuildBudget({
+      frame: STOCK_FRAME,
+      free: { str: 2.5, spd: 1.5, agi: 1, sta: 1 },
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors.map((e) => e.code)).toContain('free_points_sum');
+  });
+
   it('returns budget_sum when frame + free ≠ 12', () => {
     const result = validateBuildBudget({
       frame: [{ core: { str: 1, spd: 0, agi: 0, sta: 0 } }],
@@ -246,10 +266,10 @@ describe('validateBuildBudget', () => {
     expect(result.errors.some((e) => e.code === 'core_cap')).toBe(true);
   });
 
-  it('returns core_cap for synthetic negative core', () => {
+  it('returns core_cap for synthetic negative core from frame', () => {
     const result = validateBuildBudget({
-      frame: [{ core: { str: 0, spd: 2, agi: 2, sta: 2 } }],
-      free: { str: -1, spd: 3, agi: 2, sta: 2 },
+      frame: [{ core: { str: -5, spd: 5, agi: 5, sta: 1 } }],
+      free: { str: 2, spd: 1, agi: 1, sta: 2 },
     });
     expect(result.ok).toBe(false);
     if (result.ok) return;

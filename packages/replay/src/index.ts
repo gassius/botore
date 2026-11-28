@@ -53,7 +53,7 @@ export interface FighterSnapshotV2 {
   readonly energy: number;
   readonly tempo: number;
   /** Animation/audio identity only — engine never reads catalogue power. */
-  readonly weaponKind: string;
+  readonly weaponKind: 'sword' | 'axe' | 'dagger';
 }
 
 /** Semantic combat events. Sequence numbers are monotonic; no wall clocks. */

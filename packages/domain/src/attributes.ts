@@ -156,7 +156,16 @@ export function validateBuildBudget(input: ValidateBuildBudgetInput): BuildBudge
   const coreSum = CORE_KEYS.reduce((s, k) => s + core[k], 0);
   const errors: BuildBudgetError[] = [];
 
-  if (freeSum !== FREE_POINTS_TOTAL) {
+  const freeInvalid = CORE_KEYS.some((k) => {
+    const v = input.free[k];
+    return typeof v !== 'number' || !Number.isInteger(v) || v < 0;
+  });
+  if (freeInvalid) {
+    errors.push({
+      code: 'free_points_sum',
+      message: 'free points must be non-negative integers summing to 6',
+    });
+  } else if (freeSum !== FREE_POINTS_TOTAL) {
     errors.push({
       code: 'free_points_sum',
       message: `free points must sum to ${FREE_POINTS_TOTAL}, got ${freeSum}`,

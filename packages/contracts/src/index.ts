@@ -81,7 +81,7 @@ export type ReplayResponse = Static<typeof ReplayResponseSchema>;
 export const FightComputeResponseSchema = Type.Object({
   battleId: UuidSchema,
   status: Type.Literal('completed'),
-  rulesVersion: Type.Literal('combat-v1'),
+  rulesVersion: Type.Union([Type.Literal('combat-v1'), Type.Literal('combat-v2')]),
   seed: Type.String({ pattern: '^[0-9a-f]{16,128}$' }),
   outcome: Type.Object({
     winner: Type.Union([IdSchema, Type.Null()]),

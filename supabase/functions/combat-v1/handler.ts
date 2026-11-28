@@ -10,7 +10,13 @@
  */
 import { createSha256Rng, seedToKeyMaterial, deriveSeed } from '../_shared/botore/rng/index.js';
 import { simulateBattle } from '../_shared/botore/combat-engine/index.js';
-import { validateReplay, verifyReplay } from '../_shared/botore/replay/index.js';
+import { simulateBattleV2 } from '../_shared/botore/combat-engine/v2.js';
+import {
+  validateReplay,
+  verifyReplay,
+  validateReplayV2,
+  verifyReplayV2,
+} from '../_shared/botore/replay/index.js';
 
 export const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -51,7 +57,45 @@ export const FROZEN_GOLDEN = {
   },
 };
 
-export type FighterRow = {
+/**
+ * Frozen combat-v2 golden (ENG-2 Balanced vs Brute snapshot via vendored v2.js).
+ * Seed context + fighter ids must match packages/combat-engine golden.
+ */
+export const FROZEN_GOLDEN_V2 = {
+  battleId: 'g-Balanced',
+  seedContext: 'botore/golden/v2/Balanced',
+  checksum: 'ef4ca050fe2a373c607fe591ee40ee154be4d0fd42760925edda4c6c1cd01d75',
+  eventCount: 45,
+  outcome: {
+    winner: 'brute-b',
+    loser: 'Balanced-a',
+    reason: 'defeat' as const,
+  },
+  attacker: {
+    characterId: 'Balanced-a',
+    displayName: 'Balanced',
+    rulesVersion: 'combat-v2' as const,
+    core: { str: 3, spd: 3, agi: 3, sta: 3 },
+    sec: { qa: 47, ha: 41, ap: 32, bd: 44, dd: 32, rd: 44 },
+    hp: 43,
+    energy: 56,
+    tempo: 115,
+    weaponKind: 'sword' as const,
+  },
+  defender: {
+    characterId: 'brute-b',
+    displayName: 'Brute',
+    rulesVersion: 'combat-v2' as const,
+    core: { str: 8, spd: 1, agi: 1, sta: 2 },
+    sec: { qa: 30, ha: 84, ap: 10, bd: 67, dd: 17, rd: 22 },
+    hp: 42,
+    energy: 48,
+    tempo: 107,
+    weaponKind: 'sword' as const,
+  },
+};
+
+export type FighterRowV1 = {
   characterId: string;
   displayName: string;
   hp: number;
@@ -64,6 +108,24 @@ export type FighterRow = {
   atlasVersion: string;
 };
 
+export type FighterRowV2 = {
+  characterId: string;
+  displayName: string;
+  rulesVersion: 'combat-v2';
+  core: { str: number; spd: number; agi: number; sta: number };
+  sec: { qa: number; ha: number; ap: number; bd: number; dd: number; rd: number };
+  hp: number;
+  energy: number;
+  tempo: number;
+  weaponKind: 'sword' | 'axe' | 'dagger';
+  weaponPower: number;
+  loadoutVersionId: string;
+  atlasVersion: string;
+};
+
+/** @deprecated Use FighterRowV1; kept as alias for existing Deno tests. */
+export type FighterRow = FighterRowV1;
+
 export type FightContext =
   | {
       ok: true;
@@ -71,8 +133,8 @@ export type FightContext =
       utcDay: string;
       allowancesRemaining: number;
       rulesVersion: string;
-      attacker: FighterRow;
-      defender: FighterRow;
+      attacker: FighterRowV1 | FighterRowV2;
+      defender: FighterRowV1 | FighterRowV2;
     }
   | {
       ok: false;
@@ -91,6 +153,18 @@ export type FighterSnapshot = {
   speed: number;
   weaponKind: 'sword' | 'axe' | 'dagger';
   weaponPower: number;
+};
+
+export type FighterSnapshotV2 = {
+  characterId: string;
+  displayName: string;
+  rulesVersion: 'combat-v2';
+  core: { str: number; spd: number; agi: number; sta: number };
+  sec: { qa: number; ha: number; ap: number; bd: number; dd: number; rd: number };
+  hp: number;
+  energy: number;
+  tempo: number;
+  weaponKind: 'sword' | 'axe' | 'dagger';
 };
 
 export type PersistFightArgs = {
@@ -204,7 +278,7 @@ export function createBattleSeed(): string {
   return hex;
 }
 
-export function toSnapshot(row: FighterRow): FighterSnapshot {
+export function toSnapshot(row: FighterRowV1): FighterSnapshot {
   return {
     characterId: row.characterId,
     displayName: row.displayName,
@@ -215,6 +289,44 @@ export function toSnapshot(row: FighterRow): FighterSnapshot {
     weaponKind: row.weaponKind,
     weaponPower: row.weaponPower,
   };
+}
+
+/** Strip loadout/atlas/weaponPower; pass exactly FighterSnapshotV2 keys to the engine. */
+export function toSnapshotV2(row: FighterRowV2): FighterSnapshotV2 {
+  return {
+    characterId: row.characterId,
+    displayName: row.displayName,
+    rulesVersion: 'combat-v2',
+    core: row.core,
+    sec: row.sec,
+    hp: row.hp,
+    energy: row.energy,
+    tempo: row.tempo,
+    weaponKind: row.weaponKind,
+  };
+}
+
+function isFighterRowV2(row: FighterRowV1 | FighterRowV2): row is FighterRowV2 {
+  return (
+    typeof row === 'object' &&
+    row !== null &&
+    'rulesVersion' in row &&
+    (row as FighterRowV2).rulesVersion === 'combat-v2' &&
+    'core' in row &&
+    'sec' in row
+  );
+}
+
+function rulesVersionFromReplay(replay: unknown): string {
+  if (
+    typeof replay === 'object' &&
+    replay !== null &&
+    'rulesVersion' in replay &&
+    typeof (replay as { rulesVersion: unknown }).rulesVersion === 'string'
+  ) {
+    return (replay as { rulesVersion: string }).rulesVersion;
+  }
+  return 'combat-v1';
 }
 
 export function json(body: unknown, status: number): Response {
@@ -246,6 +358,25 @@ export function computeCombatReplay(input: {
   return replay;
 }
 
+/** Run combat-v2 on the Edge vendored pure packages (ENG-2/ENG-3). */
+export function computeCombatReplayV2(input: {
+  battleId: string;
+  seed: string;
+  attacker: FighterSnapshotV2;
+  defender: FighterSnapshotV2;
+}) {
+  const replay = simulateBattleV2({
+    battleId: input.battleId,
+    seed: input.seed,
+    attacker: input.attacker,
+    defender: input.defender,
+    rng: createSha256Rng(seedToKeyMaterial(input.seed)),
+  });
+  validateReplayV2(replay);
+  verifyReplayV2(replay);
+  return replay;
+}
+
 /** Assert the frozen golden fixture against the Edge-shipped vendored engine. */
 export function runFrozenGoldenCombat() {
   const seed = deriveSeed(FROZEN_GOLDEN.seedContext);
@@ -256,6 +387,17 @@ export function runFrozenGoldenCombat() {
     defender: FROZEN_GOLDEN.defender,
   });
   return replay;
+}
+
+/** Assert the frozen v2 golden against Edge-shipped vendored v2.js. */
+export function runFrozenGoldenCombatV2() {
+  const seed = deriveSeed(FROZEN_GOLDEN_V2.seedContext);
+  return computeCombatReplayV2({
+    battleId: FROZEN_GOLDEN_V2.battleId,
+    seed,
+    attacker: FROZEN_GOLDEN_V2.attacker,
+    defender: FROZEN_GOLDEN_V2.defender,
+  });
 }
 
 export async function handleCombatRequest(req: Request, deps: CombatDeps): Promise<Response> {
@@ -332,7 +474,7 @@ export async function handleCombatRequest(req: Request, deps: CombatDeps): Promi
         {
           battleId: prior.battleId,
           status: 'completed',
-          rulesVersion: 'combat-v1',
+          rulesVersion: rulesVersionFromReplay(prior.replay),
           seed: prior.seed,
           outcome: { winner, reason: prior.reason },
           replay: prior.replay,
@@ -370,10 +512,22 @@ export async function handleCombatRequest(req: Request, deps: CombatDeps): Promi
 
     const battleId = (deps.createBattleId ?? (() => crypto.randomUUID()))();
     const seed = (deps.createBattleSeed ?? createBattleSeed)();
-    const attacker = toSnapshot(ctx.attacker);
-    const defender = toSnapshot(ctx.defender);
+    const rulesVersion = ctx.rulesVersion === 'combat-v2' ? 'combat-v2' : 'combat-v1';
 
-    const replay = computeCombatReplay({ battleId, seed, attacker, defender });
+    const replay =
+      rulesVersion === 'combat-v2' && isFighterRowV2(ctx.attacker) && isFighterRowV2(ctx.defender)
+        ? computeCombatReplayV2({
+            battleId,
+            seed,
+            attacker: toSnapshotV2(ctx.attacker),
+            defender: toSnapshotV2(ctx.defender),
+          })
+        : computeCombatReplay({
+            battleId,
+            seed,
+            attacker: toSnapshot(ctx.attacker as FighterRowV1),
+            defender: toSnapshot(ctx.defender as FighterRowV1),
+          });
 
     const persisted = await deps.persistFightResult({
       accountId,
@@ -381,7 +535,7 @@ export async function handleCombatRequest(req: Request, deps: CombatDeps): Promi
       opponentId,
       battleId,
       seed,
-      rulesVersion: 'combat-v1',
+      rulesVersion,
       replay,
       attacker: {
         characterId: ctx.attacker.characterId,
@@ -434,7 +588,7 @@ export async function handleCombatRequest(req: Request, deps: CombatDeps): Promi
           {
             battleId: raced.battleId,
             status: 'completed',
-            rulesVersion: 'combat-v1',
+            rulesVersion: rulesVersionFromReplay(raced.replay),
             seed: raced.seed,
             outcome: { winner, reason: raced.reason },
             replay: raced.replay,
@@ -470,7 +624,7 @@ export async function handleCombatRequest(req: Request, deps: CombatDeps): Promi
       {
         battleId: persisted.battleId,
         status: 'completed',
-        rulesVersion: 'combat-v1',
+        rulesVersion: rulesVersionFromReplay(replay) || rulesVersion,
         seed,
         outcome: {
           winner,
