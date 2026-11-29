@@ -82,6 +82,7 @@ export class BattleReplayController {
       }
       case 'defeat_anim':
         break;
+      case 'attack_tag':
       case 'hud_sync':
       case 'combat_callout':
       case 'crit_fx':

@@ -1,4 +1,4 @@
-commit=local
+commit=49624d89f4e476feb97565cffec10e4078ab6f05
 platform=web-preview
 viewport=390x844
 deviceScaleFactor=3

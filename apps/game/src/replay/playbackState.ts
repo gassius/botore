@@ -143,6 +143,8 @@ export function applyAnimationCommand(
       return initialPresentationState(state.near.characterId, state.far.characterId);
     case 'turn_banner':
       return { ...state, banner: cmd.actor, activeFx: [] };
+    case 'attack_tag':
+      return { ...state, activeFx: [] };
     case 'attack_anim': {
       const pose = motionPoseFromSealedAttack(
         cmd.attack,

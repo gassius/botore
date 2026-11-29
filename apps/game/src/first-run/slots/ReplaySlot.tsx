@@ -16,10 +16,13 @@ import {
   advanceCalloutQueue,
   arenaLocationTagLeft,
   ArenaLocationTag,
+  arenaFloatFromCommand,
   calloutFromCommand,
   createOnceHandoff,
   enqueueCallout,
+  FightViewArenaFloats,
   FightViewBottomBand,
+  type ArenaFloatCue,
   FightViewHud,
   FightViewMuteControl,
   FIGHT_VIEW_HUD_BELOW_INSET,
@@ -60,6 +63,7 @@ import { resolveFirstRunConfirmedResult } from '../../replay/resolveSessionResul
 import { useGarageSession } from '../../garage/LoadoutSessionContext';
 import { readSupabasePublicConfig } from '../../garage/auth/supabasePublicConfig';
 import {
+  combatV2ShieldBlockSeekProgress,
   confirmedResultForResultCapture,
   fetchCurrentBotFightRecord,
   ResultOverlay,
@@ -106,6 +110,7 @@ export function ReplaySlot(): React.ReactElement {
     lastAttackerId: null,
     wasHeavy: false,
   });
+  const [arenaFloatCues, setArenaFloatCues] = useState<readonly ArenaFloatCue[]>([]);
   const [callout, setCallout] = useState<FightViewCallout | null>(null);
   const [calloutCount, setCalloutCount] = useState(1);
   const [pendingCount, setPendingCount] = useState(0);
@@ -124,6 +129,8 @@ export function ReplaySlot(): React.ReactElement {
     }),
   );
   const liveCapture = isLiveFightCaptureEnabled();
+  const shieldBlockCapture =
+    isDesignCaptureEnabled() && resultCaptureScenario === 'combat-v2-shield-block';
   const isRewatch = fightViewMode === 'rewatch';
   const topInset = insets.top;
 
@@ -263,6 +270,15 @@ export function ReplaySlot(): React.ReactElement {
         publishCalloutQueue();
         scheduleCalloutAdvance();
       }
+      if (
+        resolution.status === 'confirmed' &&
+        resolution.confirmed.replay.rulesVersion === 'combat-v2'
+      ) {
+        const nearId = resolution.confirmed.replay.fighters[0]!.characterId;
+        const farId = resolution.confirmed.replay.fighters[1]!.characterId;
+        const float = arenaFloatFromCommand(cmd, { nearId, farId });
+        if (float) setArenaFloatCues((prev) => [...prev, float]);
+      }
       setHp({ near: presentation.hp.near, far: presentation.hp.far });
       if (
         resolution.status === 'confirmed' &&
@@ -285,15 +301,30 @@ export function ReplaySlot(): React.ReactElement {
         lastAttackerId: null,
         wasHeavy: false,
       };
-      for (const cmd of skipped) ctx = updateCalloutAttackContext(cmd, ctx);
+      let floats: ArenaFloatCue[] = [];
+      if (
+        resolution.status === 'confirmed' &&
+        resolution.confirmed.replay.rulesVersion === 'combat-v2'
+      ) {
+        const nearId = resolution.confirmed.replay.fighters[0]!.characterId;
+        const farId = resolution.confirmed.replay.fighters[1]!.characterId;
+        for (const cmd of skipped) {
+          ctx = updateCalloutAttackContext(cmd, ctx);
+          const float = arenaFloatFromCommand(cmd, { nearId, farId });
+          if (float) floats = [...floats, float];
+        }
+      } else {
+        for (const cmd of skipped) ctx = updateCalloutAttackContext(cmd, ctx);
+      }
       attackCtxRef.current = ctx;
+      setArenaFloatCues(floats);
       setHp({ near: presentation.hp.near, far: presentation.hp.far });
       setHudV2({
         near: presentation.hud.near,
         far: presentation.hud.far,
       });
     },
-    [resetVisibleCallout],
+    [resetVisibleCallout, resolution],
   );
 
   const onPlaybackChange = useCallback((state: PlaybackUiState) => {
@@ -307,9 +338,14 @@ export function ReplaySlot(): React.ReactElement {
   const restartReplay = useCallback(() => {
     playerRef.current?.replay();
     resetVisibleCallout();
+    setArenaFloatCues([]);
     setHp({ near: 1, far: 1 });
     attackCtxRef.current = { lastAttackerId: null, wasHeavy: false };
   }, [resetVisibleCallout]);
+
+  const playerInitialSeek = shieldBlockCapture
+    ? { initialSeekProgress: combatV2ShieldBlockSeekProgress() }
+    : {};
 
   // E2: when the Result overlay opens, refresh W–L from list_bot_ranking (no invent).
   useEffect(() => {
@@ -388,6 +424,7 @@ export function ReplaySlot(): React.ReactElement {
         <FightViewHud
           topInset={topInset}
           combatV2={showCombatV2Hud}
+          reducedMotion={reducedMotion}
           near={{
             botName: nearName,
             ownerLabel: 'You',
@@ -453,6 +490,13 @@ export function ReplaySlot(): React.ReactElement {
           left={arenaLocationTagLeft(isRewatch)}
         />
       ) : null}
+      {!showResultOverlay && showCombatV2Hud ? (
+        <FightViewArenaFloats
+          cues={arenaFloatCues}
+          reducedMotion={reducedMotion || shieldBlockCapture}
+          testID="fight-view-arena-floats"
+        />
+      ) : null}
       {showResultOverlay ? (
         <ResultOverlay
           confirmed={confirmed}
@@ -480,8 +524,9 @@ export function ReplaySlot(): React.ReactElement {
             musicEnabled={musicEnabled}
             effectsEnabled={effectsEnabled}
             reducedMotion={liveCapture ? false : reducedMotion}
-            autoPlay={!liveCapture}
+            autoPlay={!liveCapture && !shieldBlockCapture}
             initialPosition={mountedOnResult ? 'end' : 'start'}
+            {...playerInitialSeek}
             showLocalControls={false}
             layoutMode="arenaFirst"
             arenaOverlay={arenaOverlay}

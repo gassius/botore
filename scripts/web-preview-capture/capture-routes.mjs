@@ -76,6 +76,7 @@ const SCENARIO_READY_TEST_IDS = {
   'CreateBot:build': 'create-bot-build',
   'Replay:hud-v2': 'fight-view-hud-near-energy',
   'Replay:combat-v2-18': 'fight-view-arena',
+  'Replay:combat-v2-shield-block': 'fight-view-arena',
   'ConfirmFight:core-open': 'confirm-core-strip-overlay',
 };
 
@@ -276,6 +277,9 @@ function captureUrlForRoute(base, route, scenario = null) {
   }
   if (route === 'Replay' && scenario === 'combat-v2-18') {
     q.set('result', 'combat-v2-18');
+  }
+  if (route === 'Replay' && scenario === 'combat-v2-shield-block') {
+    q.set('result', 'combat-v2-shield-block');
   }
   if (route === 'ConfirmFight' && scenario === 'core-open') {
     q.set('home', 'core-open');

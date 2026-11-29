@@ -50,6 +50,7 @@ export const ENG4_ATTRIBUTE_CAPTURE_ROUTES = [
   'Stable:retune',
   'Replay:hud-v2',
   'Replay:combat-v2-18',
+  'Replay:combat-v2-shield-block',
 ];
 
 /** Capture tooling / map / design-capture → prove every route on web. */

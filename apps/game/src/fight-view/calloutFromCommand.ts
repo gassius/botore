@@ -44,6 +44,8 @@ export function calloutFromCommand(
         detail: `${nameOf(cmd.actor, fighters)} swings`,
       };
     }
+    case 'attack_tag':
+      return null;
     case 'combat_callout':
       return { headline: cmd.headline, detail: cmd.detail };
     case 'damage_pop': {
@@ -60,8 +62,8 @@ export function calloutFromCommand(
       }
       if (cmd.crit) {
         return {
-          headline: 'CRIT!',
-          detail: attacker ? `${attacker} lands a critical hit` : 'Critical hit!',
+          headline: 'CRITICAL HIT',
+          detail: attacker ? `${attacker} lands a critical hit` : 'Critical hit — extra damage',
         };
       }
       if (opts?.wasHeavy || cmd.heavy) {
@@ -101,7 +103,7 @@ export function updateCalloutAttackContext(
   cmd: AnimationCommand,
   prev: { readonly lastAttackerId: string | null; readonly wasHeavy: boolean },
 ): { readonly lastAttackerId: string | null; readonly wasHeavy: boolean } {
-  if (cmd.kind === 'attack_anim') {
+  if (cmd.kind === 'attack_anim' || cmd.kind === 'attack_tag') {
     return {
       lastAttackerId: cmd.actor,
       wasHeavy: cmd.attack === 'weapon',

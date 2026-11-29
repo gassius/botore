@@ -7,6 +7,7 @@ import {
   loadDevCombatV2Parity18ConfirmedResult,
   loadDevGoldenConfirmedResult,
 } from '../replay/loadDevReplay';
+import { compileAnimationQueue } from '../replay-playback';
 import type { BotFightRecordSnapshot } from './types';
 
 export type ResultCaptureScenario =
@@ -14,7 +15,9 @@ export type ResultCaptureScenario =
   | 'victory'
   | 'defeat'
   /** Sealed parity case 0 — 18-action combat-v2 replay (ENG-5 AC6). */
-  | 'combat-v2-18';
+  | 'combat-v2-18'
+  /** Shield defender build + seek to first block frame (ART D2 still). */
+  | 'combat-v2-shield-block';
 
 export function parseResultCaptureScenario(
   raw: string | null | undefined,
@@ -34,7 +37,35 @@ export function parseResultCaptureScenario(
   ) {
     return 'combat-v2-18';
   }
+  if (
+    v === 'combat-v2-shield-block' ||
+    v === 'combat_v2_shield_block' ||
+    v === 'shield-block' ||
+    v === 'shield_block' ||
+    v === 'v2-shield-block'
+  ) {
+    return 'combat-v2-shield-block';
+  }
   return null;
+}
+
+/**
+ * Design-capture: land the first shield-block pop on the defender (paused).
+ */
+export function combatV2ShieldBlockSeekProgress(): number {
+  const base = loadDevCombatV2Parity18ConfirmedResult();
+  const queue = compileAnimationQueue(base.replay);
+  const nearId = base.replay.fighters[0]!.characterId;
+  const farId = base.replay.fighters[1]!.characterId;
+  const blockIdx = queue.findIndex(
+    (cmd) =>
+      cmd.kind === 'damage_pop' && cmd.blocked && (cmd.target === nearId || cmd.target === farId),
+  );
+  if (blockIdx < 0) return 0.35;
+  let attackIdx = blockIdx;
+  while (attackIdx > 0 && queue[attackIdx]?.kind !== 'attack_tag') attackIdx -= 1;
+  const cueSeq = Math.min(queue.length, attackIdx + 2);
+  return Math.min(0.99, cueSeq / Math.max(queue.length, 1));
 }
 
 /**
@@ -44,6 +75,30 @@ export function parseResultCaptureScenario(
 export function confirmedResultForResultCapture(
   scenario: ResultCaptureScenario,
 ): ConfirmedFightResult {
+  if (scenario === 'combat-v2-shield-block') {
+    const base = loadDevCombatV2Parity18ConfirmedResult();
+    return {
+      ...base,
+      source: 'server',
+      serverConfirmed: true,
+      xpAwarded: 24,
+      coinsAwarded: 20,
+      coinBalance: 220,
+      allowancesRemaining: 1,
+      utcDay: '2026-11-18',
+      persistence: 'persisted',
+      newRecord: null,
+      label: 'CONFIRMED',
+      builds: {
+        ...base.builds,
+        defender: {
+          ...base.builds.defender,
+          weapon: 'weapon_shield',
+          soundTags: ['chassis.light', 'weapon.shield'],
+        },
+      },
+    };
+  }
   if (scenario === 'combat-v2-18') {
     const base = loadDevCombatV2Parity18ConfirmedResult();
     return {

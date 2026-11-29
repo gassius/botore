@@ -1,0 +1,9 @@
+commit=49624d89f4e476feb97565cffec10e4078ab6f05
+platform=web-preview
+viewport=390x844
+deviceScaleFactor=3
+fixture=combat-v2-parity-18-sealed.json
+result=combat-v2-shield-block
+build=defender:weapon_shield
+honesty=NOT native acceptance — Expo web / Chromium only
+file=apps/game/assets/combat-v2-fx-v1.1/previews/fight/eng5-replay-v2-shield-block-390x844.png

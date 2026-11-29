@@ -29,6 +29,8 @@ export type FightViewHudProps = {
   readonly topInset?: number;
   /** When true, reserve energy bar + status lane (UX-4). v1 stays unchanged. */
   readonly combatV2?: boolean;
+  /** UX-4 AC4: skip TIRED energy-bar pulse when reduced motion is on. */
+  readonly reducedMotion?: boolean;
   readonly testID?: string;
 };
 
@@ -66,11 +68,13 @@ function HudSide({
   side,
   align,
   combatV2,
+  reducedMotion,
   testID,
 }: {
   side: FightViewHudSide;
   align: 'left' | 'right';
   combatV2: boolean;
+  reducedMotion: boolean;
   testID: string;
 }): React.ReactElement {
   const chip = useChipTrail(side.hp);
@@ -85,7 +89,7 @@ function HudSide({
   const [tiredPulse, setTiredPulse] = useState(true);
 
   useEffect(() => {
-    if (!tired) {
+    if (!tired || reducedMotion) {
       setTiredPulse(true);
       return;
     }
@@ -93,7 +97,7 @@ function HudSide({
       setTiredPulse((v) => !v);
     }, TIRED_PULSE_MS);
     return () => clearInterval(id);
-  }, [tired]);
+  }, [tired, reducedMotion]);
 
   return (
     <View style={[styles.side, right ? styles.sideRight : null]} testID={testID}>
@@ -188,6 +192,7 @@ export function FightViewHud({
   far,
   topInset = 0,
   combatV2 = false,
+  reducedMotion = false,
   testID = 'fight-view-hud',
 }: FightViewHudProps): React.ReactElement {
   return (
@@ -197,8 +202,20 @@ export function FightViewHud({
       testID={testID}
     >
       <View style={styles.row} pointerEvents="box-none">
-        <HudSide side={near} align="left" combatV2={combatV2} testID={`${testID}-near`} />
-        <HudSide side={far} align="right" combatV2={combatV2} testID={`${testID}-far`} />
+        <HudSide
+          side={near}
+          align="left"
+          combatV2={combatV2}
+          reducedMotion={reducedMotion}
+          testID={`${testID}-near`}
+        />
+        <HudSide
+          side={far}
+          align="right"
+          combatV2={combatV2}
+          reducedMotion={reducedMotion}
+          testID={`${testID}-far`}
+        />
       </View>
       <Text style={[styles.vs, { top: 14 + topInset }]} allowFontScaling testID={`${testID}-vs`}>
         VS

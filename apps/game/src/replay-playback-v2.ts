@@ -156,7 +156,7 @@ export function compileAnimationQueueV2(
         const hitConnects = outcome.kind === 'damage';
         const sealedAttack = ev.attack === 'hard' ? 'weapon' : 'basic';
         queue.push({
-          kind: 'attack_anim',
+          kind: 'attack_tag',
           actor: ev.actor,
           attack: sealedAttack,
         });
@@ -239,8 +239,10 @@ export function compileAnimationQueueV2(
               );
               queue.push({
                 kind: 'combat_callout',
-                headline: avoid.by === 'reflex' ? 'REFLEX!' : 'DODGE!',
-                detail: avoid.by === 'reflex' ? 'Quick attack avoided' : 'Hard attack sidestepped',
+                headline: avoid.by === 'reflex' ? 'REFLEX!' : 'DODGED',
+                detail:
+                  avoid.by === 'reflex' ? 'Reflex save — attack avoided' : 'Hard attack dodged',
+                actor: avoid.actor,
               });
               consumed.add(outcome.index);
               avoidInserted = true;

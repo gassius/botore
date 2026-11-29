@@ -38,6 +38,15 @@ export type AnimationCommand =
        */
       readonly heavyPhase?: 'windup' | 'strike';
     }
+  /**
+   * combat-v2: 0 ms context for damage call-outs — no Strike! plate (ENG-5 B1).
+   * v1 compile may still emit `attack_anim`.
+   */
+  | {
+      readonly kind: 'attack_tag';
+      readonly actor: string;
+      readonly attack: 'basic' | 'weapon';
+    }
   | { readonly kind: 'dodge_anim'; readonly actor: string }
   | {
       readonly kind: 'damage_pop';
@@ -60,6 +69,8 @@ export type AnimationCommand =
       readonly kind: 'combat_callout';
       readonly headline: string;
       readonly detail: string;
+      /** Fighter anchoring UX-4 arena float (usually the defender). */
+      readonly actor?: string;
     }
   | { readonly kind: 'crit_fx'; readonly target: string }
   | { readonly kind: 'defeat_anim'; readonly characterId: string }
@@ -151,6 +162,8 @@ export function commandDuration(cmd: AnimationCommand): number {
       return 0;
     case 'turn_banner':
       return 250;
+    case 'attack_tag':
+      return 0;
     case 'attack_anim':
       // Legacy fallback when a caller still emits coarse attack_anim.
       if (cmd.attack === 'weapon' && cmd.heavyPhase === 'windup') return 280;

@@ -17,6 +17,7 @@ export type { VsLineParts } from './resultCardModel';
 export type { BotFightRecordSnapshot, ResultCardModel, ResultOverlayOutcomeKind } from './types';
 export { RESULT_OVERLAY_DIM_OPACITY, RESULT_PLATE_DROP_MS } from './types';
 export {
+  combatV2ShieldBlockSeekProgress,
   confirmedResultForResultCapture,
   parseResultCaptureScenario,
   resultCaptureRecord,
