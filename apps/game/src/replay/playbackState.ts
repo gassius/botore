@@ -18,11 +18,19 @@ export interface FighterPresentation {
   readonly smearOverlay?: FightTimelineSmear;
 }
 
+export type FighterHudState = {
+  readonly energy: number;
+  readonly maxEnergy: number;
+  readonly shaken: number;
+  readonly tired: boolean;
+};
+
 export interface ReplayPresentationState {
   readonly near: FighterPresentation;
   readonly far: FighterPresentation;
   readonly banner: string;
   readonly hp: { readonly near: number; readonly far: number };
+  readonly hud: { readonly near: FighterHudState; readonly far: FighterHudState };
   readonly activeFx: readonly {
     readonly family: FxFamily;
     readonly targetSlot: 'near' | 'far' | 'contact';
@@ -33,12 +41,20 @@ export interface ReplayPresentationState {
   readonly showResult: boolean;
 }
 
+const EMPTY_HUD: FighterHudState = {
+  energy: 0,
+  maxEnergy: 0,
+  shaken: 0,
+  tired: false,
+};
+
 export function initialPresentationState(nearId: string, farId: string): ReplayPresentationState {
   return {
     near: { characterId: nearId, motionPose: 'idle' },
     far: { characterId: farId, motionPose: 'idle' },
     banner: '',
     hp: { near: 1, far: 1 },
+    hud: { near: { ...EMPTY_HUD }, far: { ...EMPTY_HUD } },
     activeFx: [],
     finished: false,
     winnerId: null,
@@ -145,12 +161,38 @@ export function applyAnimationCommand(
       const slot = slotFor(cmd.target, state.near.characterId, state.far.characterId);
       const max = slot === 'near' ? maxHp.near : maxHp.far;
       const ratio = normalizeHpAfter(cmd.hpAfter, max);
+      const victimPose = cmd.blocked ? 'block' : 'hit';
       return {
-        ...withPose(state, cmd.target, 'hit'),
+        ...withPose(state, cmd.target, victimPose === 'block' ? 'attack' : 'hit', {
+          poseOverride: null,
+        }),
         hp: slot === 'near' ? { ...state.hp, near: ratio } : { ...state.hp, far: ratio },
         activeFx: [{ family: 'hit', targetSlot: 'contact', cueKey: `hit-${cueSeq}` }],
       };
     }
+    case 'hud_sync': {
+      const slot = slotFor(cmd.actor, state.near.characterId, state.far.characterId);
+      const patch: FighterHudState = {
+        energy: cmd.energy,
+        maxEnergy: cmd.maxEnergy,
+        shaken: cmd.shaken,
+        tired: cmd.tired,
+      };
+      return {
+        ...state,
+        activeFx: [],
+        hud: slot === 'near' ? { ...state.hud, near: patch } : { ...state.hud, far: patch },
+      };
+    }
+    case 'combat_callout':
+    case 'crit_fx':
+      return {
+        ...state,
+        activeFx:
+          cmd.kind === 'crit_fx'
+            ? [{ family: 'crit', targetSlot: 'contact', cueKey: `crit-${cueSeq}` }]
+            : state.activeFx,
+      };
     case 'defeat_anim': {
       const slot = slotFor(cmd.characterId, state.near.characterId, state.far.characterId);
       return {

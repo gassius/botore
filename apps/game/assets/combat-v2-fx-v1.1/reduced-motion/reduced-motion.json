@@ -1,0 +1,56 @@
+{
+ "rule": "reducedMotion: do not play the clip; show this single frame for the clip duration (or the UX-4 static callout time, 1200 ms), then return to idle. tired_idle: hold the still for as long as Tired is on. crit: show the peak frame once (no flash sequence), with the CRIT! callout.",
+ "frame_index": {
+  "sword": {
+   "block": 3,
+   "avoid_dodge": 5,
+   "avoid_reflex": 2,
+   "tired_idle": 0,
+   "shaken": 3
+  },
+  "axe": {
+   "block": 3,
+   "avoid_dodge": 5,
+   "avoid_reflex": 2,
+   "tired_idle": 0,
+   "shaken": 3
+  },
+  "dagger": {
+   "block": 3,
+   "avoid_dodge": 5,
+   "avoid_reflex": 2,
+   "tired_idle": 0,
+   "shaken": 3
+  },
+  "mace": {
+   "block": 3,
+   "avoid_dodge": 5,
+   "avoid_reflex": 2,
+   "tired_idle": 0,
+   "shaken": 3
+  },
+  "hammer": {
+   "block": 3,
+   "avoid_dodge": 5,
+   "avoid_reflex": 2,
+   "tired_idle": 0,
+   "shaken": 3
+  },
+  "spear": {
+   "block": 3,
+   "avoid_dodge": 5,
+   "avoid_reflex": 2,
+   "tired_idle": 0,
+   "shaken": 3
+  },
+  "shield": {
+   "block": 3,
+   "avoid_dodge": 5,
+   "avoid_reflex": 2,
+   "tired_idle": 0,
+   "shaken": 3
+  }
+ },
+ "crit_flash_frame": 1,
+ "stills": "reduced-motion/stills/rm-<clip>-<weapon>.png (400x400, stage at 0.5 of 1x rig px, stock shapes, oxide) and stills@2x/ (800x800)"
+}

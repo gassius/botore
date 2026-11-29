@@ -20,9 +20,10 @@ import {
   expandWeaponSequence,
   framesToMs,
   type FightAudioMarker,
-  type FightTimelineBeat,
   type FightTimelineSmear,
 } from './fight/a2FightTimeline';
+import { compileAnimationQueueV2 } from './replay-playback-v2';
+import { pushBeats, pushMotionBeat } from './replay-playback-shared';
 
 export type AnimationCommand =
   | { readonly kind: 'show_battle'; readonly attacker: string; readonly defender: string }
@@ -43,7 +44,24 @@ export type AnimationCommand =
       readonly target: string;
       readonly amount: number;
       readonly hpAfter: number;
+      readonly blocked?: boolean;
+      readonly crit?: boolean;
+      readonly heavy?: boolean;
     }
+  | {
+      readonly kind: 'hud_sync';
+      readonly actor: string;
+      readonly energy: number;
+      readonly maxEnergy: number;
+      readonly shaken: number;
+      readonly tired: boolean;
+    }
+  | {
+      readonly kind: 'combat_callout';
+      readonly headline: string;
+      readonly detail: string;
+    }
+  | { readonly kind: 'crit_fx'; readonly target: string }
   | { readonly kind: 'defeat_anim'; readonly characterId: string }
   | { readonly kind: 'victory_screen'; readonly winner: string | null }
   | {
@@ -61,8 +79,8 @@ export type AnimationCommand =
       /** During hit-stop, freeze the victim on this pose (usually hit_react). */
       readonly victimId?: string;
       readonly victimPoseKey?: string;
-      /** Optional FX capture family on the first beat of dodge/defeat. */
-      readonly fxFamily?: 'hit' | 'dodge' | 'defeat';
+      /** Optional FX capture family on the first beat of dodge/defeat/crit. */
+      readonly fxFamily?: 'hit' | 'dodge' | 'defeat' | 'crit';
     };
 
 export type CompileAnimationQueueOptions = {
@@ -126,53 +144,6 @@ function lookAheadOutcomeIndex(
   return -1;
 }
 
-function pushMotionBeat(
-  queue: AnimationCommand[],
-  actor: string,
-  beat: FightTimelineBeat,
-  extras: {
-    readonly victimId?: string;
-    readonly victimPoseKey?: string;
-    readonly fxFamily?: 'hit' | 'dodge' | 'defeat';
-  } = {},
-): void {
-  const hitContact = beat.hitStop || (beat.markers.includes('hit') && extras.victimId != null);
-  const victimId = hitContact ? extras.victimId : undefined;
-  const victimPoseKey = hitContact ? extras.victimPoseKey : undefined;
-  queue.push({
-    kind: 'motion_beat',
-    actor,
-    poseKey: beat.poseKey,
-    frames: beat.frames,
-    markers: beat.markers,
-    ...(beat.hitStop ? { hitStop: true } : {}),
-    ...(beat.pose ? { pose: beat.pose } : {}),
-    ...(beat.smear ? { smear: beat.smear } : {}),
-    ...(victimId ? { victimId } : {}),
-    ...(victimPoseKey ? { victimPoseKey } : {}),
-    ...(extras.fxFamily ? { fxFamily: extras.fxFamily } : {}),
-  });
-}
-
-function pushBeats(
-  queue: AnimationCommand[],
-  actor: string,
-  beats: readonly FightTimelineBeat[],
-  extras: {
-    readonly victimId?: string;
-    readonly victimPoseKey?: string;
-    readonly fxOnFirst?: 'hit' | 'dodge' | 'defeat';
-  } = {},
-): void {
-  beats.forEach((beat, index) => {
-    pushMotionBeat(queue, actor, beat, {
-      ...(extras.victimId ? { victimId: extras.victimId } : {}),
-      ...(extras.victimPoseKey ? { victimPoseKey: extras.victimPoseKey } : {}),
-      ...(index === 0 && extras.fxOnFirst ? { fxFamily: extras.fxOnFirst } : {}),
-    });
-  });
-}
-
 /** Duration weights consumed by the adapter's scheduler. A2 beats use kit fps. */
 export function commandDuration(cmd: AnimationCommand): number {
   switch (cmd.kind) {
@@ -190,6 +161,11 @@ export function commandDuration(cmd: AnimationCommand): number {
     case 'damage_pop':
       // HP/FX tick — interleaved on the hit frame; 0 ms so spark/HP share the contact beat.
       return 0;
+    case 'hud_sync':
+    case 'combat_callout':
+      return 0;
+    case 'crit_fx':
+      return 120;
     case 'defeat_anim':
       return 0;
     case 'victory_screen':
@@ -203,10 +179,23 @@ export function commandDuration(cmd: AnimationCommand): number {
  * Compiles a validated replay into an ordered animation queue.
  * Throws when the payload fails schema validation (fail closed).
  */
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null;
+}
+
+function rulesVersionOf(raw: unknown): string | null {
+  if (!isRecord(raw)) return null;
+  const v = raw['rulesVersion'];
+  return typeof v === 'string' ? v : null;
+}
+
 export function compileAnimationQueue(
   rawReplay: unknown,
   opts: CompileAnimationQueueOptions = {},
 ): AnimationCommand[] {
+  if (rulesVersionOf(rawReplay) === 'combat-v2') {
+    return compileAnimationQueueV2(rawReplay, opts);
+  }
   const replay: BattleReplay = validateReplay(rawReplay);
   const queue: AnimationCommand[] = [];
   const reducedMotion = Boolean(opts.reducedMotion);

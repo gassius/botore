@@ -33,6 +33,7 @@ export type FightViewHudProps = {
 };
 
 const CHIP_HOLD_MS = 700;
+const TIRED_PULSE_MS = 500;
 
 function useChipTrail(hp: number): number {
   const [chip, setChip] = useState(hp);
@@ -81,6 +82,18 @@ function HudSide({
   const energyPct = maxEnergy > 0 ? Math.max(0, Math.min(100, (energy / maxEnergy) * 100)) : 0;
   const tired = side.tired === true || (maxEnergy > 0 && energy * 100 < 30 * maxEnergy);
   const shaken = side.shaken ?? 0;
+  const [tiredPulse, setTiredPulse] = useState(true);
+
+  useEffect(() => {
+    if (!tired) {
+      setTiredPulse(true);
+      return;
+    }
+    const id = setInterval(() => {
+      setTiredPulse((v) => !v);
+    }, TIRED_PULSE_MS);
+    return () => clearInterval(id);
+  }, [tired]);
 
   return (
     <View style={[styles.side, right ? styles.sideRight : null]} testID={testID}>
@@ -139,7 +152,7 @@ function HudSide({
                 right ? styles.fillRight : styles.fillLeft,
                 {
                   width: `${energyPct}%`,
-                  backgroundColor: tired ? '#86A8A3' : garageTag.mustard,
+                  backgroundColor: tired ? (tiredPulse ? '#86A8A3' : '#6E918C') : garageTag.mustard,
                 },
               ]}
             />

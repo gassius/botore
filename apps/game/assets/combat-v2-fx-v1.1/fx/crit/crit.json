@@ -1,0 +1,142 @@
+{
+ "id": "crit_flash",
+ "frames": [
+  "fx/crit/crit-00.png",
+  "fx/crit/crit-01.png",
+  "fx/crit/crit-02.png",
+  "fx/crit/crit-03.png"
+ ],
+ "frames@2x": [
+  "fx@2x/crit/crit-00.png",
+  "fx@2x/crit/crit-01.png",
+  "fx@2x/crit/crit-02.png",
+  "fx@2x/crit/crit-03.png"
+ ],
+ "frame_ms": 30,
+ "duration_ms": 120,
+ "frame_count": 4,
+ "size_1x": [
+  256,
+  256
+ ],
+ "pivot_1x": [
+  128,
+  128
+ ],
+ "pivot_note": "centre = contact point (renderer-provided, same as hit-spark)",
+ "units": "rig px at 1x (same space as the bot rig); 2x files are the same art at double resolution",
+ "z": "above hitFx (ENVIRONMENT_LAYER_Z.hitFx = 80) or replace hit-spark on a crit",
+ "mirror": "mirror with the attacker facing; art is symmetric except the spark tracks",
+ "peak_frame": 1,
+ "reduced_motion_frame": 1,
+ "layers": {
+  "flash": [
+   "fx/crit/layers/crit-flash-00.png",
+   "fx/crit/layers/crit-flash-01.png",
+   "fx/crit/layers/crit-flash-02.png",
+   "fx/crit/layers/crit-flash-03.png"
+  ],
+  "spark_a": {
+   "png": "fx/crit/layers/crit-spark-a.png",
+   "size_1x": [
+    64,
+    64
+   ],
+   "what": "mustard shard, white core",
+   "track": [
+    {
+     "frame": 0,
+     "offset_1x": [
+      -14,
+      -10
+     ],
+     "rot_deg": -28,
+     "scale": 0.8
+    },
+    {
+     "frame": 1,
+     "offset_1x": [
+      -46,
+      -40
+     ],
+     "rot_deg": -32,
+     "scale": 1.0
+    },
+    {
+     "frame": 2,
+     "offset_1x": [
+      -78,
+      -66
+     ],
+     "rot_deg": -36,
+     "scale": 1.0
+    },
+    {
+     "frame": 3,
+     "offset_1x": [
+      -102,
+      -84
+     ],
+     "rot_deg": -40,
+     "scale": 0.9
+    }
+   ]
+  },
+  "spark_b": {
+   "png": "fx/crit/layers/crit-spark-b.png",
+   "size_1x": [
+    48,
+    48
+   ],
+   "what": "steel hex nut knocked off",
+   "track": [
+    {
+     "frame": 0,
+     "offset_1x": [
+      10,
+      -6
+     ],
+     "rot_deg": 0,
+     "scale": 0.8
+    },
+    {
+     "frame": 1,
+     "offset_1x": [
+      40,
+      -34
+     ],
+     "rot_deg": 35,
+     "scale": 1.0
+    },
+    {
+     "frame": 2,
+     "offset_1x": [
+      66,
+      -50
+     ],
+     "rot_deg": 80,
+     "scale": 1.0
+    },
+    {
+     "frame": 3,
+     "offset_1x": [
+      86,
+      -54
+     ],
+     "rot_deg": 125,
+     "scale": 0.95
+    }
+   ]
+  }
+ },
+ "outline_px_1x": 5,
+ "palette": {
+  "ink": "#302D27",
+  "white": "#FFF8E8",
+  "cream": "#F4E4C8",
+  "mustard": "#F4B820",
+  "pressed": "#D69812",
+  "steel": "#BCB6A5",
+  "steel_hi": "#E4D8B8"
+ }
+}

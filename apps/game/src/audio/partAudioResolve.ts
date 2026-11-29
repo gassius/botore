@@ -166,7 +166,12 @@ export function resolveOneShotCues(
       return [];
     case 'victory_screen':
       return cmd.winner != null ? [{ kind: 'base', id: 'win' }] : [];
+    case 'hud_sync':
+    case 'combat_callout':
+    case 'crit_fx':
     case 'turn_banner':
+      return [];
+    default:
       return [];
   }
 }

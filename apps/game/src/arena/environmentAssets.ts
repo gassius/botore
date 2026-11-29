@@ -44,6 +44,7 @@ export const ENVIRONMENT_FX_META = {
   hit: { width: 192, height: 192, pivot: [96, 96] as const },
   dodge: { width: 224, height: 112, pivot: [112, 80] as const },
   defeat: { width: 256, height: 128, pivot: [128, 96] as const },
+  crit: { width: 256, height: 256, pivot: [128, 128] as const },
 } as const;
 
 /** Sealed PNG + manifest hashes from environment-v001 SHA256SUMS (runtime subset). */

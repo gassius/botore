@@ -39,6 +39,9 @@ export function sfxClipsFromCommand(cmd: AnimationCommand): readonly TrialAudioC
     case 'victory_screen':
       return cmd.winner != null ? ['win'] : [];
     case 'turn_banner':
+    case 'hud_sync':
+    case 'combat_callout':
+    case 'crit_fx':
       return [];
   }
 }

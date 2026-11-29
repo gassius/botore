@@ -111,6 +111,10 @@ export function ReplaySlot(): React.ReactElement {
   const [pendingCount, setPendingCount] = useState(0);
   const [dwellKey, setDwellKey] = useState<number | null>(null);
   const [hp, setHp] = useState({ near: 1, far: 1 });
+  const [hudV2, setHudV2] = useState({
+    near: { energy: 0, maxEnergy: 0, shaken: 0, tired: false },
+    far: { energy: 0, maxEnergy: 0, shaken: 0, tired: false },
+  });
   const [mountedOnResult] = useState(() => showResultOverlay);
   const [transport, setTransport] = useState({ playing: false, progress: 0 });
   const [speed, setSpeed] = useState(1);
@@ -260,6 +264,15 @@ export function ReplaySlot(): React.ReactElement {
         scheduleCalloutAdvance();
       }
       setHp({ near: presentation.hp.near, far: presentation.hp.far });
+      if (
+        resolution.status === 'confirmed' &&
+        resolution.confirmed.replay.rulesVersion === 'combat-v2'
+      ) {
+        setHudV2({
+          near: presentation.hud.near,
+          far: presentation.hud.far,
+        });
+      }
     },
     [resolution, publishCalloutQueue, scheduleCalloutAdvance],
   );
@@ -275,6 +288,10 @@ export function ReplaySlot(): React.ReactElement {
       for (const cmd of skipped) ctx = updateCalloutAttackContext(cmd, ctx);
       attackCtxRef.current = ctx;
       setHp({ near: presentation.hp.near, far: presentation.hp.far });
+      setHudV2({
+        near: presentation.hud.near,
+        far: presentation.hud.far,
+      });
     },
     [resetVisibleCallout],
   );
@@ -376,13 +393,31 @@ export function ReplaySlot(): React.ReactElement {
             ownerLabel: 'You',
             hp: hp.near,
             fillColor: garageTag.oxide,
-            ...(captureHudFixture ? captureHudFixture.near : {}),
+            ...(captureHudFixture
+              ? captureHudFixture.near
+              : showCombatV2Hud
+                ? {
+                    energy: hudV2.near.energy,
+                    maxEnergy: hudV2.near.maxEnergy,
+                    shaken: hudV2.near.shaken,
+                    tired: hudV2.near.tired,
+                  }
+                : {}),
           }}
           far={{
             botName: farName,
             hp: hp.far,
             fillColor: garageTag.petrol,
-            ...(captureHudFixture ? captureHudFixture.far : {}),
+            ...(captureHudFixture
+              ? captureHudFixture.far
+              : showCombatV2Hud
+                ? {
+                    energy: hudV2.far.energy,
+                    maxEnergy: hudV2.far.maxEnergy,
+                    shaken: hudV2.far.shaken,
+                    tired: hudV2.far.tired,
+                  }
+                : {}),
           }}
         />
       ) : null}
