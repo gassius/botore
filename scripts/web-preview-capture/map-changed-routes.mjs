@@ -49,6 +49,7 @@ export const ENG4_ATTRIBUTE_CAPTURE_ROUTES = [
   'CreateBot:build',
   'Stable:retune',
   'Replay:hud-v2',
+  'Replay:combat-v2-18',
 ];
 
 /** Capture tooling / map / design-capture → prove every route on web. */

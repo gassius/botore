@@ -73,6 +73,13 @@ describe('C7 design-capture helpers', () => {
     expect(parseWebCaptureSearch('?foo=1')).toBeNull();
   });
 
+  it('forwards combat-v2-18 parity replay fixture for ENG-5 AC6', () => {
+    expect(parseDesignCaptureUrl('botore://capture/Replay?result=combat-v2-18')).toMatchObject({
+      route: 'Replay',
+      resultScenario: 'combat-v2-18',
+    });
+  });
+
   it('forwards ?route=Replay&result=victory so resultScenario seeds (PRR B2)', () => {
     const parsed = parseWebCaptureSearch('?route=Replay&result=victory');
     expect(parsed).toEqual({

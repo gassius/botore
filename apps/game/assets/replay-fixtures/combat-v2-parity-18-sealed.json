@@ -1,0 +1,528 @@
+{
+  "replayVersion": 1,
+  "rulesVersion": "combat-v2",
+  "battleId": "parity-0000",
+  "seed": "37fc735caa384487e13f5bb1208082dac78b0cdd8e4ca97cf8174a13b66dc5c7",
+  "inputHash": "5c68fe3d406e367d508174d076ca9e969062c99070dc72b16c7a0fe66109918f",
+  "fighters": [
+    {
+      "characterId": "Balanced-a",
+      "core": {
+        "agi": 3,
+        "spd": 3,
+        "sta": 3,
+        "str": 3
+      },
+      "displayName": "Balanced",
+      "energy": 56,
+      "hp": 43,
+      "rulesVersion": "combat-v2",
+      "sec": {
+        "ap": 32,
+        "bd": 44,
+        "dd": 32,
+        "ha": 41,
+        "qa": 47,
+        "rd": 44
+      },
+      "tempo": 115,
+      "weaponKind": "sword"
+    },
+    {
+      "characterId": "Brute-b",
+      "core": {
+        "agi": 1,
+        "spd": 1,
+        "sta": 2,
+        "str": 8
+      },
+      "displayName": "Brute",
+      "energy": 48,
+      "hp": 42,
+      "rulesVersion": "combat-v2",
+      "sec": {
+        "ap": 10,
+        "bd": 67,
+        "dd": 17,
+        "ha": 84,
+        "qa": 30,
+        "rd": 22
+      },
+      "tempo": 107,
+      "weaponKind": "sword"
+    }
+  ],
+  "events": [
+    {
+      "type": "battle_started",
+      "attacker": "Balanced-a",
+      "defender": "Brute-b",
+      "rulesVersion": "combat-v2",
+      "attackerMaxEnergy": 56,
+      "defenderMaxEnergy": 48,
+      "seq": 0
+    },
+    {
+      "type": "turn_started",
+      "actor": "Brute-b",
+      "time": 4,
+      "seq": 1
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Brute-b",
+      "attack": "quick",
+      "energyAfter": 47,
+      "shakenAfter": 0,
+      "seq": 2
+    },
+    {
+      "type": "avoided",
+      "actor": "Balanced-a",
+      "by": "reflex",
+      "seq": 3
+    },
+    {
+      "type": "turn_started",
+      "actor": "Balanced-a",
+      "time": 15,
+      "seq": 4
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Balanced-a",
+      "attack": "hard",
+      "energyAfter": 48,
+      "shakenAfter": 0,
+      "seq": 5
+    },
+    {
+      "type": "avoided",
+      "actor": "Brute-b",
+      "by": "dodge",
+      "seq": 6
+    },
+    {
+      "type": "turn_started",
+      "actor": "Brute-b",
+      "time": 88,
+      "seq": 7
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Brute-b",
+      "attack": "hard",
+      "energyAfter": 40,
+      "shakenAfter": 0,
+      "seq": 8
+    },
+    {
+      "type": "avoided",
+      "actor": "Balanced-a",
+      "by": "dodge",
+      "seq": 9
+    },
+    {
+      "type": "turn_started",
+      "actor": "Balanced-a",
+      "time": 162,
+      "seq": 10
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Balanced-a",
+      "attack": "hard",
+      "energyAfter": 42,
+      "shakenAfter": 0,
+      "seq": 11
+    },
+    {
+      "type": "damage_applied",
+      "target": "Brute-b",
+      "amount": 9,
+      "targetHpAfter": 33,
+      "crit": false,
+      "blocked": false,
+      "energyAfter": 40,
+      "shakenAfter": 3,
+      "seq": 12
+    },
+    {
+      "type": "status_changed",
+      "actor": "Brute-b",
+      "status": "shaken",
+      "on": true,
+      "seq": 13
+    },
+    {
+      "type": "turn_started",
+      "actor": "Brute-b",
+      "time": 246,
+      "seq": 14
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Brute-b",
+      "attack": "hard",
+      "energyAfter": 34,
+      "shakenAfter": 2,
+      "seq": 15
+    },
+    {
+      "type": "avoided",
+      "actor": "Balanced-a",
+      "by": "dodge",
+      "seq": 16
+    },
+    {
+      "type": "turn_started",
+      "actor": "Balanced-a",
+      "time": 309,
+      "seq": 17
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Balanced-a",
+      "attack": "hard",
+      "energyAfter": 36,
+      "shakenAfter": 0,
+      "seq": 18
+    },
+    {
+      "type": "damage_applied",
+      "target": "Brute-b",
+      "amount": 9,
+      "targetHpAfter": 24,
+      "crit": false,
+      "blocked": false,
+      "energyAfter": 34,
+      "shakenAfter": 5,
+      "seq": 19
+    },
+    {
+      "type": "turn_started",
+      "actor": "Brute-b",
+      "time": 404,
+      "seq": 20
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Brute-b",
+      "attack": "hard",
+      "energyAfter": 28,
+      "shakenAfter": 4,
+      "seq": 21
+    },
+    {
+      "type": "damage_applied",
+      "target": "Balanced-a",
+      "amount": 16,
+      "targetHpAfter": 27,
+      "crit": false,
+      "blocked": false,
+      "energyAfter": 36,
+      "shakenAfter": 5,
+      "seq": 22
+    },
+    {
+      "type": "status_changed",
+      "actor": "Balanced-a",
+      "status": "shaken",
+      "on": true,
+      "seq": 23
+    },
+    {
+      "type": "turn_started",
+      "actor": "Balanced-a",
+      "time": 456,
+      "seq": 24
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Balanced-a",
+      "attack": "quick",
+      "energyAfter": 37,
+      "shakenAfter": 4,
+      "seq": 25
+    },
+    {
+      "type": "damage_applied",
+      "target": "Brute-b",
+      "amount": 2,
+      "targetHpAfter": 22,
+      "crit": false,
+      "blocked": true,
+      "energyAfter": 26,
+      "shakenAfter": 4,
+      "seq": 26
+    },
+    {
+      "type": "turn_started",
+      "actor": "Balanced-a",
+      "time": 534,
+      "seq": 27
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Balanced-a",
+      "attack": "quick",
+      "energyAfter": 38,
+      "shakenAfter": 3,
+      "seq": 28
+    },
+    {
+      "type": "damage_applied",
+      "target": "Brute-b",
+      "amount": 2,
+      "targetHpAfter": 20,
+      "crit": false,
+      "blocked": true,
+      "energyAfter": 24,
+      "shakenAfter": 4,
+      "seq": 29
+    },
+    {
+      "type": "turn_started",
+      "actor": "Brute-b",
+      "time": 562,
+      "seq": 30
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Brute-b",
+      "attack": "hard",
+      "energyAfter": 18,
+      "shakenAfter": 3,
+      "seq": 31
+    },
+    {
+      "type": "avoided",
+      "actor": "Balanced-a",
+      "by": "dodge",
+      "seq": 32
+    },
+    {
+      "type": "turn_started",
+      "actor": "Balanced-a",
+      "time": 612,
+      "seq": 33
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Balanced-a",
+      "attack": "quick",
+      "energyAfter": 39,
+      "shakenAfter": 2,
+      "seq": 34
+    },
+    {
+      "type": "avoided",
+      "actor": "Brute-b",
+      "by": "reflex",
+      "seq": 35
+    },
+    {
+      "type": "turn_started",
+      "actor": "Balanced-a",
+      "time": 690,
+      "seq": 36
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Balanced-a",
+      "attack": "quick",
+      "energyAfter": 40,
+      "shakenAfter": 1,
+      "seq": 37
+    },
+    {
+      "type": "damage_applied",
+      "target": "Brute-b",
+      "amount": 5,
+      "targetHpAfter": 15,
+      "crit": false,
+      "blocked": false,
+      "energyAfter": 18,
+      "shakenAfter": 4,
+      "seq": 38
+    },
+    {
+      "type": "turn_started",
+      "actor": "Brute-b",
+      "time": 720,
+      "seq": 39
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Brute-b",
+      "attack": "hard",
+      "energyAfter": 12,
+      "shakenAfter": 3,
+      "seq": 40
+    },
+    {
+      "type": "avoided",
+      "actor": "Balanced-a",
+      "by": "dodge",
+      "seq": 41
+    },
+    {
+      "type": "status_changed",
+      "actor": "Brute-b",
+      "status": "tired",
+      "on": true,
+      "seq": 42
+    },
+    {
+      "type": "turn_started",
+      "actor": "Balanced-a",
+      "time": 768,
+      "seq": 43
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Balanced-a",
+      "attack": "hard",
+      "energyAfter": 34,
+      "shakenAfter": 0,
+      "seq": 44
+    },
+    {
+      "type": "avoided",
+      "actor": "Brute-b",
+      "by": "dodge",
+      "seq": 45
+    },
+    {
+      "type": "status_changed",
+      "actor": "Balanced-a",
+      "status": "shaken",
+      "on": false,
+      "seq": 46
+    },
+    {
+      "type": "turn_started",
+      "actor": "Balanced-a",
+      "time": 915,
+      "seq": 47
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Balanced-a",
+      "attack": "quick",
+      "energyAfter": 35,
+      "shakenAfter": 0,
+      "seq": 48
+    },
+    {
+      "type": "damage_applied",
+      "target": "Brute-b",
+      "amount": 7,
+      "targetHpAfter": 8,
+      "crit": true,
+      "blocked": false,
+      "energyAfter": 12,
+      "shakenAfter": 5,
+      "seq": 49
+    },
+    {
+      "type": "turn_started",
+      "actor": "Brute-b",
+      "time": 932,
+      "seq": 50
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Brute-b",
+      "attack": "hard",
+      "energyAfter": 6,
+      "shakenAfter": 4,
+      "seq": 51
+    },
+    {
+      "type": "damage_applied",
+      "target": "Balanced-a",
+      "amount": 19,
+      "targetHpAfter": 8,
+      "crit": false,
+      "blocked": false,
+      "energyAfter": 35,
+      "shakenAfter": 6,
+      "seq": 52
+    },
+    {
+      "type": "status_changed",
+      "actor": "Balanced-a",
+      "status": "shaken",
+      "on": true,
+      "seq": 53
+    },
+    {
+      "type": "turn_started",
+      "actor": "Balanced-a",
+      "time": 993,
+      "seq": 54
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Balanced-a",
+      "attack": "quick",
+      "energyAfter": 36,
+      "shakenAfter": 5,
+      "seq": 55
+    },
+    {
+      "type": "damage_applied",
+      "target": "Brute-b",
+      "amount": 5,
+      "targetHpAfter": 3,
+      "crit": false,
+      "blocked": false,
+      "energyAfter": 6,
+      "shakenAfter": 5,
+      "seq": 56
+    },
+    {
+      "type": "turn_started",
+      "actor": "Balanced-a",
+      "time": 1071,
+      "seq": 57
+    },
+    {
+      "type": "attack_selected",
+      "actor": "Balanced-a",
+      "attack": "quick",
+      "energyAfter": 37,
+      "shakenAfter": 4,
+      "seq": 58
+    },
+    {
+      "type": "damage_applied",
+      "target": "Brute-b",
+      "amount": 5,
+      "targetHpAfter": 0,
+      "crit": false,
+      "blocked": false,
+      "energyAfter": 6,
+      "shakenAfter": 6,
+      "seq": 59
+    },
+    {
+      "type": "character_defeated",
+      "characterId": "Brute-b",
+      "seq": 60
+    },
+    {
+      "type": "battle_ended",
+      "winner": "Balanced-a",
+      "reason": "defeat",
+      "seq": 61
+    }
+  ],
+  "outcome": {
+    "winner": "Balanced-a",
+    "loser": "Brute-b",
+    "reason": "defeat"
+  },
+  "checksum": "b7e0e7690502e181c92521ebe702f10424ac1e00f44ce9f8090b9378b57fbf7e"
+}

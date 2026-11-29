@@ -1,0 +1,8 @@
+commit=local
+platform=web-preview
+viewport=390x844
+deviceScaleFactor=3
+fixture=combat-v2-parity-18-sealed.json
+result=combat-v2-18
+honesty=NOT native acceptance — Expo web / Chromium only
+file=apps/game/assets/combat-v2-fx-v1.1/previews/fight/eng5-replay-v2-18action-390x844.webm

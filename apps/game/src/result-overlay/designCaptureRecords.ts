@@ -3,10 +3,18 @@
  * Never used as live server truth — E2 ranking rows own production W–L.
  */
 import type { ConfirmedFightResult } from '../replay/confirmedResult';
-import { loadDevGoldenConfirmedResult } from '../replay/loadDevReplay';
+import {
+  loadDevCombatV2Parity18ConfirmedResult,
+  loadDevGoldenConfirmedResult,
+} from '../replay/loadDevReplay';
 import type { BotFightRecordSnapshot } from './types';
 
-export type ResultCaptureScenario = 'victory-new-record' | 'victory' | 'defeat';
+export type ResultCaptureScenario =
+  | 'victory-new-record'
+  | 'victory'
+  | 'defeat'
+  /** Sealed parity case 0 — 18-action combat-v2 replay (ENG-5 AC6). */
+  | 'combat-v2-18';
 
 export function parseResultCaptureScenario(
   raw: string | null | undefined,
@@ -17,6 +25,15 @@ export function parseResultCaptureScenario(
   }
   if (v === 'victory' || v === 'win') return 'victory';
   if (v === 'defeat' || v === 'loss') return 'defeat';
+  if (
+    v === 'combat-v2-18' ||
+    v === 'combat_v2_18' ||
+    v === 'combat-v2' ||
+    v === 'v2-18' ||
+    v === 'v2_18'
+  ) {
+    return 'combat-v2-18';
+  }
   return null;
 }
 
@@ -27,6 +44,22 @@ export function parseResultCaptureScenario(
 export function confirmedResultForResultCapture(
   scenario: ResultCaptureScenario,
 ): ConfirmedFightResult {
+  if (scenario === 'combat-v2-18') {
+    const base = loadDevCombatV2Parity18ConfirmedResult();
+    return {
+      ...base,
+      source: 'server',
+      serverConfirmed: true,
+      xpAwarded: 24,
+      coinsAwarded: 20,
+      coinBalance: 220,
+      allowancesRemaining: 1,
+      utcDay: '2026-11-18',
+      persistence: 'persisted',
+      newRecord: null,
+      label: 'CONFIRMED',
+    };
+  }
   const base = loadDevGoldenConfirmedResult(0);
   const fighters = base.replay.fighters;
   const playerId = fighters[0]?.characterId ?? 'player-hero';

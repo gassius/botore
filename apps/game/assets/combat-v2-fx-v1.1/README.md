@@ -25,6 +25,7 @@ Changes vs v1, from the UI/UX sign-off comment:
 | `fx/crit/layers/` | The flash on its own (`crit-flash-0N.png`) plus the **2 spark sprites** (`crit-spark-a.png`, a mustard shard; `crit-spark-b.png`, a steel hex nut), so the engine can animate them itself |
 | `fx/crit/crit.json` | Frame timing, pivot, z, mirroring, the peak and reduced-motion frame, and the spark tracks |
 | `reduced-motion/stills{,@2x}/rm-<clip>-<weapon>.png` | One still per state per weapon, plus `rm-crit_flash.png`. See `reduced-motion.json` for which frame each still is and the hold rule |
+| `previews/fight/eng5-replay-v2-18action-390x844.webm` | ENG-5 AC6 — full parity case 0 replay (18 actions) on Expo web preview 390×844 (**not** native acceptance) |
 | `previews/gif/<clip>-phone-390x844.gif` | Each clip in context on the Repair Yard at phone size, against a real opponent (block, avoid_dodge, avoid_reflex, tired_idle, shaken, crit_flash) |
 | `previews/gif/<clip>-all-weapons.gif` | All 7 weapons side by side |
 | `previews/contact-sheet-<clip>.png`, `contact-sheet-all-builds.png` | Key-frame sheets for 5 builds: stock sword; heaviest build with hammer; can+slab+heavy arms with spear (long weapon); shield; dagger with heavy arms |

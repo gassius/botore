@@ -75,6 +75,7 @@ const SCENARIO_READY_TEST_IDS = {
   'Stable:retune': 'retune-prompt',
   'CreateBot:build': 'create-bot-build',
   'Replay:hud-v2': 'fight-view-hud-near-energy',
+  'Replay:combat-v2-18': 'fight-view-arena',
   'ConfirmFight:core-open': 'confirm-core-strip-overlay',
 };
 
@@ -128,7 +129,7 @@ function headSha() {
  *   whose computed padding becomes the app's SafeArea insets → double inset
  *   (cream panel ~628pt instead of ~749pt usable).
  */
-async function applyPhoneInsets(page) {
+export async function applyPhoneInsets(page) {
   await page.evaluate(
     ({ top, bottom }) => {
       const STYLE_ID = 'botore-web-preview-phone-insets';
@@ -273,6 +274,9 @@ function captureUrlForRoute(base, route, scenario = null) {
     q.set('home', 'hud-v2');
     q.set('result', 'victory');
   }
+  if (route === 'Replay' && scenario === 'combat-v2-18') {
+    q.set('result', 'combat-v2-18');
+  }
   if (route === 'ConfirmFight' && scenario === 'core-open') {
     q.set('home', 'core-open');
   }
@@ -287,7 +291,7 @@ function captureUrlForRoute(base, route, scenario = null) {
  * @param {string} route
  * @param {string | null} [scenario]
  */
-async function assertRouteVisible(page, route, scenario = null) {
+export async function assertRouteVisible(page, route, scenario = null) {
   const rootId = ROUTE_ROOT_TEST_IDS[route];
   if (!rootId) {
     throw new Error(`No root testID mapping for route ${route}`);
