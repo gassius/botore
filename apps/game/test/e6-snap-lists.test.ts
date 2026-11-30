@@ -18,15 +18,15 @@ import {
 } from '../src/garage-tag/snap/snapMetrics';
 
 describe('E6 snap metrics (A6 TILES-SPEC / D5 / D7 / D8)', () => {
-  it('documents Customise 105×174 tiles, snap 113, clip 331 (1amjtrf0x3f)', () => {
-    expect(CUSTOMISE_CAROUSEL.tileWidth).toBe(105);
+  it('documents Customise 110×174 tiles, snap 118, clip 346 (1amjtrf0x3f)', () => {
+    expect(CUSTOMISE_CAROUSEL.tileWidth).toBe(110);
     expect(CUSTOMISE_CAROUSEL.tileHeight).toBe(174);
     expect(CUSTOMISE_CAROUSEL.gap).toBe(8);
-    expect(customiseCarouselSnapInterval()).toBe(113);
-    expect(CUSTOMISE_CAROUSEL.viewportClip).toBe(331);
+    expect(customiseCarouselSnapInterval()).toBe(118);
+    expect(CUSTOMISE_CAROUSEL.viewportClip).toBe(346);
     expect(CUSTOMISE_CAROUSEL.visibleCount).toBe(3);
 
-    expect(3 * 105 + 2 * 8).toBe(331);
+    expect(3 * 110 + 2 * 8).toBe(346);
     expect(
       viewportFitsWholeItems(
         CUSTOMISE_CAROUSEL.viewportClip,
@@ -47,15 +47,15 @@ describe('E6 snap metrics (A6 TILES-SPEC / D5 / D7 / D8)', () => {
   });
 
   it('paint/weapon last-stop math matches 1amjtrf0x3f carousel', () => {
-    const paintContent = 10 * 105 + 9 * 8;
-    expect(paintContent).toBe(1122);
-    expect(paintContent - 331).toBe(791);
-    expect(791 / 113).toBe(7);
+    const paintContent = 10 * 110 + 9 * 8;
+    expect(paintContent).toBe(1172);
+    expect(paintContent - 346).toBe(826);
+    expect(826 / 118).toBe(7);
 
-    const weaponContent = 7 * 105 + 6 * 8;
-    expect(weaponContent).toBe(783);
-    expect(weaponContent - 331).toBe(452);
-    expect(452 / 113).toBe(4);
+    const weaponContent = 7 * 110 + 6 * 8;
+    expect(weaponContent).toBe(818);
+    expect(weaponContent - 346).toBe(472);
+    expect(472 / 118).toBe(4);
   });
 
   it('documents Ludus one-card carousel interval', () => {
@@ -77,16 +77,16 @@ describe('E6 snap metrics (A6 TILES-SPEC / D5 / D7 / D8)', () => {
   it('clamps first / middle / last snap offsets to whole-item stops', () => {
     const itemCount = 10;
     const visible = 3;
-    const itemSize = 105;
+    const itemSize = 110;
     const gap = 8;
 
     expect(offsetForSnapIndex(0, itemCount, itemSize, gap, visible)).toBe(0);
-    expect(offsetForSnapIndex(4, itemCount, itemSize, gap, visible)).toBe(4 * 113);
+    expect(offsetForSnapIndex(4, itemCount, itemSize, gap, visible)).toBe(4 * 118);
     expect(maxSnapIndex(itemCount, visible)).toBe(7);
-    expect(offsetForSnapIndex(99, itemCount, itemSize, gap, visible)).toBe(7 * 113);
+    expect(offsetForSnapIndex(99, itemCount, itemSize, gap, visible)).toBe(7 * 118);
 
     const content = snapContentLength(itemCount, itemSize, gap, 0);
-    expect(7 * 113 + 331).toBe(content);
+    expect(7 * 118 + 346).toBe(content);
   });
 
   it('rejects non-positive item sizes', () => {

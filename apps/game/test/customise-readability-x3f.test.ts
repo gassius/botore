@@ -45,8 +45,8 @@ describe('1amjtrf0x3f Customise readability', () => {
     expect(CUSTOMISE_BOT_SIZE).toBe(240);
     expect(CUSTOMISE_CAROUSEL.tileHeight).toBe(174);
     expect(CUSTOMISE_CAROUSEL.gap).toBe(8);
-    expect(CUSTOMISE_CAROUSEL.viewportClip).toBe(331);
-    expect(CUSTOMISE_CAROUSEL.snapInterval).toBe(113);
+    expect(CUSTOMISE_CAROUSEL.viewportClip).toBe(346);
+    expect(CUSTOMISE_CAROUSEL.snapInterval).toBe(118);
   });
 
   it('shows every weapon modifier (max 4) with no +n more', () => {
@@ -90,12 +90,12 @@ describe('1amjtrf0x3f Customise readability', () => {
     expect(chip).toContain('maxFontSizeMultiplier={1.2}');
     expect(chip).not.toContain('minimumFontScale');
     expect(chip).not.toContain('allowFontScaling={false}');
-    // Longest chip (▼ −7 REFLEX) needs tight horizontal pad, never <13 pt.
-    expect(chip).toMatch(/paddingHorizontal:\s*1/);
+    // Longest chip (▼ −7 REFLEX) needs zero horizontal pad, never <13 pt.
+    expect(chip).toMatch(/paddingHorizontal:\s*0/);
     expect(chip).toContain('fontSize: garageTag.type.chip');
 
     const strip = readSource('src/garage-tag/PartPickerStrip.tsx');
-    expect(strip).toMatch(/paddingHorizontal:\s*1/);
+    expect(strip).toMatch(/paddingHorizontal:\s*0/);
 
     const stats = readSource('src/attributes/CustomiseStatsPanel.tsx');
     expect(stats).toContain('maxFontSizeMultiplier={FONT_CAP}');

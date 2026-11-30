@@ -7,8 +7,8 @@
 
 /** D7 Customise paints + weapons carousel (A6 TILES-SPEC + 1amjtrf0x3f). */
 export const CUSTOMISE_CAROUSEL = {
-  /** Fixed tile width (pt). */
-  tileWidth: 105,
+  /** Fixed tile width (pt) — 110 so ▼ −7 REFLEX fits at 13 pt. */
+  tileWidth: 110,
   /**
    * Tile height (pt) — art 52 + name + 4×20pt chips (~165 content) in 174 so
    * the strip (height == tile) clears EQUIP by ≥12 pt at 390×844 (B1).
@@ -17,12 +17,12 @@ export const CUSTOMISE_CAROUSEL = {
   /** Gap between tiles (pt). */
   gap: 8,
   /**
-   * Clipped carousel viewport width (pt): `3×105 + 2×8 = 331`.
+   * Clipped carousel viewport width (pt): `3×110 + 2×8 = 346`.
    * No content padding inside the clip — otherwise a 4th tile peeks.
    */
-  viewportClip: 331,
+  viewportClip: 346,
   /** Snap pitch (= tileWidth + gap). */
-  snapInterval: 113,
+  snapInterval: 118,
   /** Whole tiles visible at rest. */
   visibleCount: 3,
   /** Full-tile canvas including check overhang (A6 tile-paint / tile-weapon). */

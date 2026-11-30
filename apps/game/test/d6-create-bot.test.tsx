@@ -244,7 +244,7 @@ describe('D6 Create Bot view', () => {
     // Not an empty capture fixture — catalogue always has weapons for the strip.
     expect(PROOF_WEAPONS.length).toBeGreaterThanOrEqual(3);
     expect(CUSTOMISE_CAROUSEL.visibleCount).toBe(3);
-    expect(CUSTOMISE_CAROUSEL.viewportClip).toBe(331);
+    expect(CUSTOMISE_CAROUSEL.viewportClip).toBe(346);
   });
 
   it('does not put character ids in player-facing Create Bot copy', () => {

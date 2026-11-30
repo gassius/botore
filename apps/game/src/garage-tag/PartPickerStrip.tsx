@@ -229,8 +229,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 4,
     paddingBottom: 4,
-    // 1 pt side pad → ~93 pt chip inner so ▼ −7 REFLEX fits at 13 pt.
-    paddingHorizontal: 1,
+    // 0 pt side pad → ~99 pt chip inner so ▼ −7 REFLEX fits at 13 pt.
+    paddingHorizontal: 0,
     overflow: 'hidden',
     shadowColor: garageTag.graphite,
     shadowOffset: { width: 0, height: 3 },
