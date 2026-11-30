@@ -21,6 +21,11 @@ export const FACE_OFF_REF_WIDTH = 390;
 export const CONFIRM_FACE_OFF = {
   /** Full-width band under the status bar (pt). Sign-off: y 24–271 → 247. */
   bandHeight: 247,
+  /**
+   * Band floor when mid-column banners need space (sign-off: shrink toward 220
+   * before scrolling the stats card).
+   */
+  bandHeightMin: 220,
   /** Minimum accepted opaque head→sole height (pt). */
   bodyHeightMin: 140,
   /** Target opaque body height range mid (pt). */
@@ -39,21 +44,36 @@ export const CONFIRM_FACE_OFF = {
   /** Max VS glyph box (pt); ≥16 pt clear each side inside the gutter. */
   vsGlyphBoxMax: 44,
   /**
-   * Shared ground line y within the band (feet + contact shadows).
+   * Shared ground line y within the full band (feet + contact shadows).
    * Sign-off: ground at band y 229.
    */
   groundY: 229,
-  /** VS badge vertical centre within the band. */
-  vsCenterY: 110,
+  /** VS badge vertical centre within the full band (sign-off: 120). */
+  vsCenterY: 120,
   /** Name plate size (sign-off 175×48). */
   plateWidth: 175,
   plateHeight: 48,
+  /** Plate name / subtitle sizes (pt). */
+  plateNameSize: 17,
+  plateSubtitleSize: 13,
   /** Vertical rhythm between blocks (pt). */
   blockGap: 8,
+  /** Stats card vertical padding (pt). */
+  cardPaddingV: 8,
+  /** Divider between tape rows and secondaries (pt). */
+  cardDivider: 9,
+  /** CORE strip height (pt). */
+  coreHeight: 48,
+  /** Fights-remaining panel height (pt). */
+  fightsHeight: 60,
   /** START FIGHT control height (pt). */
   startFightHeight: 56,
   /** START FIGHT label size (pt). */
   startFightFontSize: 18,
+  /** Gap above the safe-area bottom inset under START FIGHT (pt). */
+  footerInsetGap: 12,
+  /** Font-scale contract for face-off type. */
+  maxFontSizeMultiplier: 1.2,
   /**
    * @deprecated Prefer faceOffLayout(width). Kept for tests that assert the
    * 390 reference centres (gutter 76 → left 119, right 271).
@@ -102,14 +122,29 @@ export function faceOffLayout(width: number): FaceOffLayout {
   };
 }
 
+/** Band height: full 247, or 220 when mid banners need the recovered space. */
+export function faceOffBandHeight(hasMidBanner: boolean): number {
+  return hasMidBanner ? CONFIRM_FACE_OFF.bandHeightMin : CONFIRM_FACE_OFF.bandHeight;
+}
+
+/** Ground line y scaled with the live band so soles stay inside. */
+export function faceOffGroundY(bandHeight: number): number {
+  return CONFIRM_FACE_OFF.groundY * (bandHeight / CONFIRM_FACE_OFF.bandHeight);
+}
+
+/** VS centre y scaled with the live band. */
+export function faceOffVsCenterY(bandHeight: number): number {
+  return CONFIRM_FACE_OFF.vsCenterY * (bandHeight / CONFIRM_FACE_OFF.bandHeight);
+}
+
 /** Scale from kit px → band pt for the shared face-off size. */
 export function confirmFaceOffScale(): number {
   return CONFIRM_FACE_OFF.kitSize / CONFIRM_FACE_OFF.kitCanvas;
 }
 
-/** Kit canvas top (pt within the band) so soles sit on groundY. */
-export function confirmFaceOffKitTop(): number {
-  return CONFIRM_FACE_OFF.groundY - CONFIRM_FACE_OFF.kitGroundY * confirmFaceOffScale();
+/** Kit canvas top (pt within the band) so soles sit on the live ground line. */
+export function confirmFaceOffKitTop(bandHeight: number = CONFIRM_FACE_OFF.bandHeight): number {
+  return faceOffGroundY(bandHeight) - CONFIRM_FACE_OFF.kitGroundY * confirmFaceOffScale();
 }
 
 /** Sprite-box head→sole height at the shared scale (pt). */

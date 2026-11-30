@@ -1,11 +1,13 @@
 /**
  * Confirm Fight secondaries — UI/UX sign-off 30 Nov 2026.
  * Six 30 pt rows; 17 pt lead values on mustard pills; 13 pt labels.
+ * Tracks flex equally so the label lane stays on W/2 at 390 and 411.
  */
 import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import type { SecondaryAttributes, SecKey } from '@botore/domain';
 import { garageTag } from '../garage-tag/tokens';
+import { CONFIRM_FACE_OFF } from '../fight/confirmFaceOff';
 import { attrIconSource } from './attrIcons';
 import { ATTR_FACEOFF, ATTR_FULL, SEC_ORDER } from './statLabels';
 
@@ -40,7 +42,8 @@ function ValueCell({
       <View style={[styles.valuePill, isLead ? styles.valuePillLead : null]}>
         <Text
           style={[styles.value, isLead ? styles.valueLead : styles.valueIdle]}
-          allowFontScaling={false}
+          allowFontScaling
+          maxFontSizeMultiplier={CONFIRM_FACE_OFF.maxFontSizeMultiplier}
         >
           {value}
         </Text>
@@ -88,7 +91,12 @@ function SecondaryRow({
       <View style={styles.gap4} />
       <View style={styles.lane}>
         <Image source={attrIconSource(id)} style={styles.icon} accessibilityIgnoresInvertColors />
-        <Text style={styles.label} allowFontScaling={false} numberOfLines={1}>
+        <Text
+          style={styles.label}
+          allowFontScaling
+          maxFontSizeMultiplier={CONFIRM_FACE_OFF.maxFontSizeMultiplier}
+          numberOfLines={1}
+        >
           {ATTR_FACEOFF[id]}
         </Text>
       </View>
@@ -132,12 +140,14 @@ const styles = StyleSheet.create({
   },
   row: {
     height: 30,
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 0,
   },
   valueSlot: {
     width: 36,
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -169,10 +179,11 @@ const styles = StyleSheet.create({
   valueIdle: {
     color: FACE_OFF_SECONDARY_INK,
   },
-  gap6: { width: 6 },
-  gap4: { width: 4 },
+  gap6: { width: 6, flexShrink: 0 },
+  gap4: { width: 4, flexShrink: 0 },
   track: {
-    width: 77,
+    flex: 1,
+    minWidth: 0,
     height: 8,
     borderRadius: 2,
     backgroundColor: garageTag.paper,
@@ -192,6 +203,7 @@ const styles = StyleSheet.create({
   },
   lane: {
     width: 96,
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

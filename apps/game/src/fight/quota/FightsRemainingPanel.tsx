@@ -8,6 +8,11 @@ export type FightsRemainingPanelProps = {
   readonly quota: FightQuotaSummary;
   /** D9 compact strip under the tape table. */
   readonly compact?: boolean;
+  /**
+   * Confirm Fight face-off: 60 pt panel, ≥13 pt labels, secondary ink
+   * (sign-off fights block y 660–720).
+   */
+  readonly density?: 'default' | 'faceOff';
   readonly testID?: string;
   /** Fired once when countdown hits 0 — parent should refresh quota. */
   readonly onRefillDue?: () => void;
@@ -19,18 +24,31 @@ export type FightsRemainingPanelProps = {
  * Limit / refill come only from the server quota — no "today" / "UTC" copy.
  */
 export function FightsRemainingPanel(props: FightsRemainingPanelProps): React.ReactElement {
-  const { quota, compact = false, testID = 'fights-remaining-panel', onRefillDue } = props;
+  const {
+    quota,
+    compact = false,
+    density = 'default',
+    testID = 'fights-remaining-panel',
+    onRefillDue,
+  } = props;
+  const faceOff = density === 'faceOff';
   const remaining = Math.max(0, quota.fightsRemaining);
   const limit = Math.max(1, quota.limit);
   const isFull = remaining >= limit;
   const isEmpty = remaining < 1;
   const countdown = useRefillCountdown(isFull ? null : quota.nextRefillAt, onRefillDue);
+  const fontCap = faceOff ? 1.2 : undefined;
 
   const pips = Array.from({ length: limit }, (_, i) => i < remaining);
 
   return (
     <View
-      style={[styles.root, compact ? styles.rootCompact : null, isEmpty ? styles.rootEmpty : null]}
+      style={[
+        styles.root,
+        compact && !faceOff ? styles.rootCompact : null,
+        faceOff ? styles.rootFaceOff : null,
+        isEmpty ? styles.rootEmpty : null,
+      ]}
       testID={testID}
       accessibilityRole="summary"
       accessibilityLabel={
@@ -42,21 +60,37 @@ export function FightsRemainingPanel(props: FightsRemainingPanelProps): React.Re
       <Text
         style={[
           styles.ratio,
-          compact ? styles.ratioCompact : null,
+          compact && !faceOff ? styles.ratioCompact : null,
+          faceOff ? styles.ratioFaceOff : null,
           isEmpty ? styles.ratioEmpty : null,
         ]}
         allowFontScaling
+        {...(fontCap != null ? { maxFontSizeMultiplier: fontCap } : {})}
         testID={`${testID}-ratio`}
       >
         {remaining}
-        <Text style={[styles.ratioLimit, compact ? styles.ratioLimitCompact : null]}>
+        <Text
+          style={[
+            styles.ratioLimit,
+            compact && !faceOff ? styles.ratioLimitCompact : null,
+            faceOff ? styles.ratioLimitFaceOff : null,
+          ]}
+        >
           {' '}
           / {limit}
         </Text>
       </Text>
 
       <View style={styles.mid}>
-        <Text style={[styles.label, compact ? styles.labelCompact : null]} allowFontScaling>
+        <Text
+          style={[
+            styles.label,
+            compact && !faceOff ? styles.labelCompact : null,
+            faceOff ? styles.labelFaceOff : null,
+          ]}
+          allowFontScaling
+          {...(fontCap != null ? { maxFontSizeMultiplier: fontCap } : {})}
+        >
           {`Fights\nremaining`}
         </Text>
         <View style={styles.pips} testID={`${testID}-pips`}>
@@ -72,24 +106,36 @@ export function FightsRemainingPanel(props: FightsRemainingPanelProps): React.Re
 
       <View style={styles.right}>
         {isFull ? (
-          <Text style={styles.full} allowFontScaling testID={`${testID}-full`}>
+          <Text
+            style={[styles.full, faceOff ? styles.fullFaceOff : null]}
+            allowFontScaling
+            {...(fontCap != null ? { maxFontSizeMultiplier: fontCap } : {})}
+            testID={`${testID}-full`}
+          >
             Full
           </Text>
         ) : (
           <>
             <Text
-              style={[styles.nextLabel, isEmpty ? styles.nextLabelHero : null]}
+              style={[
+                styles.nextLabel,
+                faceOff ? styles.nextLabelFaceOff : null,
+                isEmpty ? styles.nextLabelHero : null,
+              ]}
               allowFontScaling
+              {...(fontCap != null ? { maxFontSizeMultiplier: fontCap } : {})}
             >
               Next fight in
             </Text>
             <Text
               style={[
                 styles.countdown,
-                compact ? styles.countdownCompact : null,
+                compact && !faceOff ? styles.countdownCompact : null,
+                faceOff ? styles.countdownFaceOff : null,
                 isEmpty ? styles.countdownHero : null,
               ]}
               allowFontScaling
+              {...(fontCap != null ? { maxFontSizeMultiplier: fontCap } : {})}
               testID={`${testID}-countdown`}
             >
               {countdown.label}
@@ -125,6 +171,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     marginBottom: 8,
   },
+  rootFaceOff: {
+    minHeight: 60,
+    height: 60,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginBottom: 0,
+  },
   rootEmpty: {
     borderColor: garageTag.oxide,
   },
@@ -149,6 +202,10 @@ const styles = StyleSheet.create({
     fontSize: 30,
     lineHeight: 32,
   },
+  ratioFaceOff: {
+    fontSize: 28,
+    lineHeight: 30,
+  },
   ratioEmpty: {
     color: garageTag.oxide,
   },
@@ -159,6 +216,10 @@ const styles = StyleSheet.create({
   },
   ratioLimitCompact: {
     fontSize: 15,
+  },
+  ratioLimitFaceOff: {
+    fontSize: 15,
+    color: '#5E574C',
   },
   label: {
     fontWeight: '900',
@@ -171,6 +232,11 @@ const styles = StyleSheet.create({
   labelCompact: {
     fontSize: 10,
     lineHeight: 12,
+  },
+  labelFaceOff: {
+    fontSize: 13,
+    lineHeight: 15,
+    color: '#5E574C',
   },
   pips: {
     flexDirection: 'row',
@@ -197,6 +263,10 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: garageTag.mustard,
   },
+  fullFaceOff: {
+    fontSize: 16,
+    color: garageTag.graphite,
+  },
   nextLabel: {
     fontWeight: '700',
     fontSize: 10.5,
@@ -204,6 +274,10 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: '#6b6356',
     textAlign: 'right',
+  },
+  nextLabelFaceOff: {
+    fontSize: 13,
+    color: '#5E574C',
   },
   nextLabelHero: {
     color: garageTag.graphite,
@@ -217,6 +291,9 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   countdownCompact: {
+    fontSize: 18,
+  },
+  countdownFaceOff: {
     fontSize: 18,
   },
   countdownHero: {
