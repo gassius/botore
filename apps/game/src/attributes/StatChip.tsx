@@ -91,12 +91,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipCard: {
-    // Stretch to card width so ▼ −7 REFLEX is not clipped (B2).
+    // Stretch + tight pad so ▼ −7 REFLEX fits at 13 pt (no ellipsis, no <13).
     alignSelf: 'stretch',
     width: '100%',
     height: 20,
     borderRadius: 10,
-    paddingHorizontal: 3,
+    paddingHorizontal: 1,
   },
   chipModal: {
     alignSelf: 'flex-start',

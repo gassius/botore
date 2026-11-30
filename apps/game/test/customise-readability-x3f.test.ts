@@ -90,6 +90,12 @@ describe('1amjtrf0x3f Customise readability', () => {
     expect(chip).toContain('maxFontSizeMultiplier={1.2}');
     expect(chip).not.toContain('minimumFontScale');
     expect(chip).not.toContain('allowFontScaling={false}');
+    // Longest chip (▼ −7 REFLEX) needs tight horizontal pad, never <13 pt.
+    expect(chip).toMatch(/paddingHorizontal:\s*1/);
+    expect(chip).toContain('fontSize: garageTag.type.chip');
+
+    const strip = readSource('src/garage-tag/PartPickerStrip.tsx');
+    expect(strip).toMatch(/paddingHorizontal:\s*1/);
 
     const stats = readSource('src/attributes/CustomiseStatsPanel.tsx');
     expect(stats).toContain('maxFontSizeMultiplier={FONT_CAP}');
