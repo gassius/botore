@@ -410,8 +410,8 @@ export function FightSessionProvider(props: {
           : result.fight;
       // Only treat a fight as spent/committed in local quota when it can drive
       // first-run Replay. An unplayable 200 (e.g. historical v1-only client vs
-      // combat-v2) must not drop the on-screen fightsRemaining counter; Retry
-      // reuses the same idempotency key and will not spend another charge.
+      // combat-v2) must not drop fightsRemaining, and must keep pendingIntent so
+      // Start/Retry reuses the same idempotency key (lookup; no new charge).
       const playbackReady = isServerPlaybackReady(fightWithBuilds);
       setLastFight(fightWithBuilds);
       setSubmit({ status: 'success', fight: fightWithBuilds });
@@ -431,7 +431,14 @@ export function FightSessionProvider(props: {
           },
         });
       }
-      syncIntent(intentAfterFightResult({ prior: intent, resultOk: true, code: null }));
+      syncIntent(
+        intentAfterFightResult({
+          prior: intent,
+          resultOk: true,
+          code: null,
+          playbackReady,
+        }),
+      );
       return fightWithBuilds;
     })();
 
