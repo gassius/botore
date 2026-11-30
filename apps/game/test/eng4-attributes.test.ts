@@ -22,14 +22,21 @@ describe('formatStatDelta', () => {
     const r = formatStatDelta({ id: 'ha', delta: 16, variant: 'card' });
     expect(r.zero).toBe(false);
     expect(r.positive).toBe(true);
-    expect(r.text).toBe('▲ +16 HARD');
+    expect(r.text).toBe('▲\u200A+16 HARD');
     expect(r.accessibilityLabel).toBe('Plus 16 Hard Attack');
   });
 
   it('formats card AIM loss with U+2212', () => {
     const r = formatStatDelta({ id: 'ap', delta: -7, variant: 'card' });
-    expect(r.text).toBe('▼ \u22127 AIM');
+    expect(r.text).toBe('▼\u200A\u22127 AIM');
     expect(r.accessibilityLabel).toBe('Minus 7 Precision');
+  });
+
+  it('formats longest card chip ▼ −7 REFLEX without shortening the label', () => {
+    const r = formatStatDelta({ id: 'rd', delta: -7, variant: 'card' });
+    expect(r.text).toBe('▼\u200A\u22127 REFLEX');
+    expect(r.text).toContain('REFLEX');
+    expect(r.text).not.toMatch(/…|\.\.\./);
   });
 
   it('flags zero deltas', () => {

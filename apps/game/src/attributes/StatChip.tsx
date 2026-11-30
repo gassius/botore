@@ -1,5 +1,6 @@
 /**
- * UX-2 StatChip — short signed delta pill (card / modal sizes).
+ * UX-2 / 1amjtrf0x3f StatChip — signed delta pill (card / modal sizes).
+ * Card: 20 pt pill, 13 pt type; gains/losses always carry arrow + sign.
  */
 import React from 'react';
 import {
@@ -22,11 +23,6 @@ export type StatChipProps = {
   readonly testID?: string;
 };
 
-const GAIN_FG = '#1F6B3A';
-const GAIN_BG = '#E8F0E6';
-const LOSS_FG = garageTag.error;
-const LOSS_BG = '#F8E4D8';
-
 export function StatChip({
   id,
   delta,
@@ -45,8 +41,8 @@ export function StatChip({
         styles.chip,
         card ? styles.chipCard : styles.chipModal,
         {
-          backgroundColor: positive ? GAIN_BG : LOSS_BG,
-          borderColor: positive ? GAIN_FG : LOSS_FG,
+          backgroundColor: positive ? garageTag.gainBg : garageTag.lossBg,
+          borderColor: positive ? garageTag.gain : garageTag.loss,
         },
         style,
       ]}
@@ -57,9 +53,10 @@ export function StatChip({
         style={[
           styles.text,
           card ? styles.textCard : styles.textModal,
-          { color: positive ? GAIN_FG : LOSS_FG },
+          { color: positive ? garageTag.gain : garageTag.loss },
         ]}
-        allowFontScaling={false}
+        allowFontScaling
+        maxFontSizeMultiplier={1.2}
         numberOfLines={1}
       >
         {formatted.text}
@@ -76,7 +73,13 @@ export function NoStatChangeLabel({
   readonly style?: StyleProp<TextStyle>;
 }): React.ReactElement {
   return (
-    <Text style={[styles.noChange, style]} allowFontScaling numberOfLines={2} testID={testID}>
+    <Text
+      style={[styles.noChange, style]}
+      allowFontScaling
+      maxFontSizeMultiplier={1.2}
+      numberOfLines={2}
+      testID={testID}
+    >
       No stat change
     </Text>
   );
@@ -84,34 +87,38 @@ export function NoStatChangeLabel({
 
 const styles = StyleSheet.create({
   chip: {
-    borderWidth: 0.8,
-    alignSelf: 'flex-start',
+    borderWidth: 1,
     justifyContent: 'center',
   },
   chipCard: {
-    height: 16,
-    borderRadius: 8,
-    paddingHorizontal: 4,
+    // Stretch + zero pad so ▼ −7 REFLEX fits at 13 pt (no ellipsis, no <13).
+    alignSelf: 'stretch',
+    width: '100%',
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 0,
   },
   chipModal: {
+    alignSelf: 'flex-start',
     height: 22,
     borderRadius: 11,
     paddingHorizontal: 8,
   },
   text: {
     fontWeight: '700',
-    letterSpacing: 0.2,
+    letterSpacing: 0,
+    textAlign: 'center',
   },
   textCard: {
-    fontSize: 8,
+    fontSize: garageTag.type.chip,
   },
   textModal: {
-    fontSize: 12,
+    fontSize: garageTag.type.chip,
   },
   noChange: {
     fontWeight: '700',
-    fontSize: 8,
-    color: garageTag.steel,
-    lineHeight: 10,
+    fontSize: garageTag.type.label,
+    color: garageTag.labelInk,
+    lineHeight: 16,
   },
 });

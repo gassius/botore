@@ -18,6 +18,7 @@ import {
   STOCK_FRAME_LEAN_COPY,
   type FramePartIds,
 } from './derivePreview';
+import { PROOF_WEAPONS } from '../garage/loadout/proofCatalogue';
 import { ATTR_FACEOFF, ATTR_FULL, CORE_ORDER, SEC_ORDER } from './statLabels';
 
 export type BuildSteppersProps = {
@@ -80,28 +81,36 @@ export function BuildSteppers({
     onChangeFree({ ...free, [key]: free[key] + delta });
   };
 
+  const create = mode === 'create';
+  const weaponLabel = PROOF_WEAPONS.find((w) => w.partId === weaponId)?.label ?? 'Sword';
+
   return (
-    <View style={styles.root} testID={testID}>
+    <View style={[styles.root, create ? styles.rootCreate : null]} testID={testID}>
       <View style={styles.stepHeader}>
         <Text style={styles.stepLabel} allowFontScaling>
-          {mode === 'retune' ? 'RETUNE' : '2  BUILD'}
+          {mode === 'retune' ? 'RETUNE' : 'BUILD'}
         </Text>
         <View
           style={[styles.counter, left === 0 ? styles.counterDone : null]}
           accessibilityLabel={`${left} points left`}
           testID={`${testID}-points-left`}
         >
-          <Text style={styles.counterText} allowFontScaling={false}>
+          <Text style={styles.counterText} allowFontScaling maxFontSizeMultiplier={1.2}>
             {left} left
           </Text>
         </View>
       </View>
 
-      <Text style={styles.leanCopy} allowFontScaling numberOfLines={2}>
-        {frameLeanCopy}
-      </Text>
+      {create ? null : (
+        <Text style={styles.leanCopy} allowFontScaling numberOfLines={1}>
+          {frameLeanCopy}
+        </Text>
+      )}
 
-      <View style={styles.presets} testID={`${testID}-presets`}>
+      <View
+        style={[styles.presets, create ? styles.presetsCreate : null]}
+        testID={`${testID}-presets`}
+      >
         {BUILD_PRESETS.map((p) => {
           const selected = activePreset === p.id;
           return (
@@ -111,12 +120,22 @@ export function BuildSteppers({
               accessibilityState={{ selected }}
               accessibilityLabel={p.label}
               onPress={() => onChangeFree({ ...p.free })}
-              style={[styles.preset, selected ? styles.presetOn : null]}
+              style={[
+                styles.preset,
+                create ? styles.presetCreate : null,
+                selected ? styles.presetOn : null,
+              ]}
               testID={`${testID}-preset-${p.id}`}
             >
               <Text
-                style={[styles.presetText, selected ? styles.presetTextOn : null]}
-                allowFontScaling={false}
+                style={[
+                  styles.presetText,
+                  create ? styles.presetTextCreate : null,
+                  selected ? styles.presetTextOn : null,
+                ]}
+                allowFontScaling
+                maxFontSizeMultiplier={1.2}
+                numberOfLines={1}
               >
                 {p.label}
               </Text>
@@ -125,13 +144,13 @@ export function BuildSteppers({
         })}
       </View>
 
-      <View style={styles.steppers}>
+      <View style={[styles.steppers, create ? styles.steppersCreate : null]}>
         {CORE_ORDER.map((key) => {
           const gate = budgetStepperState({ free, frame: frameLean, key });
           return (
             <View
               key={key}
-              style={styles.stepperRow}
+              style={[styles.stepperRow, create ? styles.stepperRowCreate : null]}
               accessibilityLabel={`${ATTR_FULL[key]}, ${gate.total} of 10, ${gate.free} free points, ${gate.frame} from frame. Decrement button ${gate.canDecrement ? 'enabled' : 'disabled'}. Increment button ${gate.canIncrement ? 'enabled' : 'disabled'}.`}
               testID={`${testID}-row-${key}`}
             >
@@ -140,7 +159,11 @@ export function BuildSteppers({
                 accessibilityLabel={`Decrease ${ATTR_FULL[key]}`}
                 disabled={!gate.canDecrement}
                 onPress={() => adjust(key, -1)}
-                style={[styles.stepBtn, !gate.canDecrement ? styles.stepBtnOff : null]}
+                style={[
+                  styles.stepBtn,
+                  create ? styles.stepBtnCreate : null,
+                  !gate.canDecrement ? styles.stepBtnOff : null,
+                ]}
                 testID={`${testID}-dec-${key}`}
               >
                 <Text
@@ -164,7 +187,11 @@ export function BuildSteppers({
                 accessibilityLabel={`Increase ${ATTR_FULL[key]}`}
                 disabled={!gate.canIncrement}
                 onPress={() => adjust(key, 1)}
-                style={[styles.stepBtn, !gate.canIncrement ? styles.stepBtnOff : null]}
+                style={[
+                  styles.stepBtn,
+                  create ? styles.stepBtnCreate : null,
+                  !gate.canIncrement ? styles.stepBtnOff : null,
+                ]}
                 testID={`${testID}-inc-${key}`}
               >
                 <Text
@@ -179,8 +206,8 @@ export function BuildSteppers({
         })}
       </View>
 
-      <Text style={styles.secTitle} allowFontScaling>
-        SECONDARIES
+      <Text style={[styles.secTitle, create ? styles.secTitleCreate : null]} allowFontScaling>
+        {create ? `SECONDARIES · ${weaponLabel}` : 'SECONDARIES'}
       </Text>
       <View style={styles.secGrid} testID={`${testID}-secondaries`}>
         {SEC_ORDER.map((id) => {
@@ -189,19 +216,36 @@ export function BuildSteppers({
           const changed = typeof prev === 'number' && prev !== value;
           const up = changed && value > (prev as number);
           return (
-            <View key={id} style={styles.secCell} testID={`${testID}-sec-${id}`}>
-              <Text style={styles.secLabel} allowFontScaling={false}>
+            <View
+              key={id}
+              style={[styles.secCell, create ? styles.secCellCreate : null]}
+              testID={`${testID}-sec-${id}`}
+            >
+              <Text
+                style={[styles.secLabel, create ? styles.secLabelCreate : null]}
+                allowFontScaling
+                maxFontSizeMultiplier={1.2}
+              >
                 {ATTR_FACEOFF[id]}
               </Text>
               {changed ? (
                 <Text
-                  style={[styles.secDelta, { color: up ? '#1F6B3A' : garageTag.error }]}
-                  allowFontScaling={false}
+                  style={[
+                    styles.secDelta,
+                    create ? styles.secDeltaCreate : null,
+                    { color: up ? garageTag.gain : garageTag.loss },
+                  ]}
+                  allowFontScaling
+                  maxFontSizeMultiplier={1.2}
                 >
                   {prev} → {value}
                 </Text>
               ) : (
-                <Text style={styles.secValue} allowFontScaling={false}>
+                <Text
+                  style={[styles.secValue, create ? styles.secValueCreate : null]}
+                  allowFontScaling
+                  maxFontSizeMultiplier={1.2}
+                >
                   {value}
                 </Text>
               )}
@@ -222,6 +266,12 @@ const styles = StyleSheet.create({
   root: {
     width: '100%',
     gap: 8,
+  },
+  /** 1amjtrf0x3m D1: compress so name+build+secondaries fit 390×844 without scroll. */
+  rootCreate: {
+    gap: 4,
+    // Do not shrink — helper must sit below secondaries, not draw through them.
+    flexShrink: 0,
   },
   stepHeader: {
     flexDirection: 'row',
@@ -250,35 +300,61 @@ const styles = StyleSheet.create({
   },
   counterText: {
     fontWeight: '800',
-    fontSize: 11,
+    fontSize: garageTag.type.label,
     color: garageTag.graphite,
   },
   leanCopy: {
     fontWeight: '600',
-    fontSize: 8,
-    color: garageTag.steel,
+    fontSize: garageTag.type.label,
+    color: garageTag.labelInk,
   },
   presets: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
   },
+  /**
+   * One row, 36 pt tall, 6 pt gaps. Equal flex so “Balanced” fits at ≥13 pt
+   * without ellipsis (fixed 62 was clipping Balan…).
+   */
+  presetsCreate: {
+    flexWrap: 'nowrap',
+    width: '100%',
+    alignSelf: 'stretch',
+    gap: 4,
+  },
   preset: {
-    minHeight: 24,
+    minWidth: 62,
+    minHeight: 36,
     paddingHorizontal: 8,
     borderRadius: 4,
     borderWidth: 2,
     borderColor: garageTag.graphite,
     backgroundColor: garageTag.white,
     justifyContent: 'center',
+    alignItems: 'center',
+  },
+  presetCreate: {
+    flexGrow: 1,
+    flexShrink: 0,
+    flexBasis: 0,
+    height: 36,
+    minHeight: 36,
+    // 0 pad + tracking pulls “Balanced” into the equal column at 13 pt.
+    paddingHorizontal: 0,
   },
   presetOn: {
     backgroundColor: garageTag.mustard,
   },
   presetText: {
     fontWeight: '700',
-    fontSize: 10,
+    fontSize: garageTag.type.label,
     color: garageTag.graphite,
+  },
+  /** Keep ≥13 pt; never shrink-to-fit below the type floor. */
+  presetTextCreate: {
+    fontSize: garageTag.type.label,
+    letterSpacing: -0.6,
   },
   presetTextOn: {
     color: garageTag.graphite,
@@ -286,11 +362,18 @@ const styles = StyleSheet.create({
   steppers: {
     gap: 6,
   },
+  steppersCreate: {
+    gap: 1,
+  },
   stepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 54,
+    minHeight: 50,
     gap: 8,
+  },
+  stepperRowCreate: {
+    minHeight: 32,
+    gap: 4,
   },
   stepBtn: {
     width: 44,
@@ -302,6 +385,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  /** Create: 32 pt ± so Step 1 clears the footer helper. */
+  stepBtnCreate: {
+    width: 32,
+    height: 32,
+  },
   stepBtnOff: {
     backgroundColor: garageTag.paper,
   },
@@ -311,7 +399,7 @@ const styles = StyleSheet.create({
     color: garageTag.graphite,
   },
   stepBtnMarkOff: {
-    color: garageTag.steel,
+    color: garageTag.labelInk,
   },
   stepMid: {
     flex: 1,
@@ -319,13 +407,13 @@ const styles = StyleSheet.create({
   },
   stepName: {
     fontWeight: '700',
-    fontSize: 11,
+    fontSize: garageTag.type.label,
     letterSpacing: 0.4,
     color: garageTag.graphite,
   },
   stepTotal: {
     fontWeight: '800',
-    fontSize: 16,
+    fontSize: garageTag.type.value,
     fontVariant: ['tabular-nums'],
     color: garageTag.graphite,
   },
@@ -349,9 +437,13 @@ const styles = StyleSheet.create({
   secTitle: {
     marginTop: 4,
     fontWeight: '800',
-    fontSize: 11,
-    letterSpacing: 0.8,
-    color: garageTag.steel,
+    fontSize: garageTag.type.label,
+    letterSpacing: 0.4,
+    color: garageTag.labelInk,
+  },
+  secTitleCreate: {
+    marginTop: 2,
+    fontSize: 12,
   },
   secGrid: {
     flexDirection: 'row',
@@ -361,26 +453,42 @@ const styles = StyleSheet.create({
   secCell: {
     width: '31%',
     minWidth: 100,
+    minHeight: 44,
     borderWidth: 1,
     borderColor: garageTag.paper,
     borderRadius: 4,
     paddingHorizontal: 6,
     paddingVertical: 4,
+    justifyContent: 'center',
+  },
+  secCellCreate: {
+    minHeight: 30,
+    paddingVertical: 0,
   },
   secLabel: {
-    fontWeight: '700',
-    fontSize: 9,
-    color: garageTag.steel,
+    fontWeight: '800',
+    fontSize: garageTag.type.label,
+    color: garageTag.labelInk,
+  },
+  /** Create-bot sign-off floors (12/16); labelInk for AA. */
+  secLabelCreate: {
+    fontSize: 12,
   },
   secValue: {
     fontWeight: '800',
-    fontSize: 14,
+    fontSize: garageTag.type.value,
     fontVariant: ['tabular-nums'],
     color: garageTag.graphite,
   },
+  secValueCreate: {
+    fontSize: 16,
+  },
   secDelta: {
     fontWeight: '700',
-    fontSize: 12,
+    fontSize: garageTag.type.label,
     fontVariant: ['tabular-nums'],
+  },
+  secDeltaCreate: {
+    fontSize: 12,
   },
 });

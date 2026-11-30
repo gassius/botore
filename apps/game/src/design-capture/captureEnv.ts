@@ -74,7 +74,18 @@ export type DesignCaptureCustomiseScenario =
  * Retune prompt / Create Bot Build step).
  */
 export type DesignCaptureHomeScenario =
-  'more' | 'bot' | 'create-slot' | 'at-cap' | 'retune' | 'build' | 'hud-v2' | 'core-open';
+  | 'more'
+  | 'bot'
+  | 'create-slot'
+  | 'at-cap'
+  | 'retune'
+  | 'build'
+  /** Create Bot Step 1 with points remaining (NEXT disabled). */
+  | 'points-left'
+  /** Create Bot Step 2 LOOK on Weapon tab (create-mode Customise). */
+  | 'step2-weapon'
+  | 'hud-v2'
+  | 'core-open';
 
 /**
  * E3 fight-quota capture stills (Opponents + Confirm).
@@ -230,6 +241,17 @@ export function parseDesignCaptureHomeScenario(
   if (v === 'at-cap' || v === 'at_cap' || v === 'full' || v === 'cap') return 'at-cap';
   if (v === 'retune' || v === 'retune-prompt' || v === 'retune_prompt') return 'retune';
   if (v === 'build' || v === 'create-build' || v === 'create_build') return 'build';
+  if (
+    v === 'points-left' ||
+    v === 'points_left' ||
+    v === 'step1-points-left' ||
+    v === 'step1_points_left'
+  ) {
+    return 'points-left';
+  }
+  if (v === 'step2-weapon' || v === 'step2_weapon' || v === 'look-weapon' || v === 'look_weapon') {
+    return 'step2-weapon';
+  }
   if (v === 'hud-v2' || v === 'hud_v2' || v === 'hudv2' || v === 'energy') return 'hud-v2';
   if (v === 'core-open' || v === 'core_open' || v === 'coreopen' || v === 'core') {
     return 'core-open';

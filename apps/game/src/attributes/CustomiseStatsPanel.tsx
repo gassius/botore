@@ -1,7 +1,10 @@
 /**
- * UX-2 equipped / preview stats panel (86 pt) under the Customise stage.
+ * Customise equipped / preview stats panel (100 pt) under the stage.
  * Absolute values come from the server snapshot (get_fighter_attributes).
  * Only the preview delta vs the equipped part is computed locally.
+ *
+ * 1amjtrf0x3f: labels 13 / values 17 / +N Sword note 13; labelInk; arrow+sign.
+ * Font scale capped at ×1.2 with lineHeight 16 / 22 so two rows fit (M1).
  */
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -27,6 +30,11 @@ export type CustomiseStatsPanelProps = {
   readonly testID?: string;
 };
 
+const UP = '\u25B2';
+const DOWN = '\u25BC';
+const MINUS = '\u2212';
+const FONT_CAP = 1.2;
+
 function contributionFromPart(
   slotKind: CustomiseStatsPanelProps['slotKind'],
   partId: string,
@@ -41,6 +49,11 @@ function contributionFromPart(
     return (core as Partial<Record<CoreKey, number>>)[key as CoreKey] ?? 0;
   }
   return 0;
+}
+
+function previewLine(before: number, after: number): string {
+  const arrow = after > before ? UP : DOWN;
+  return `${before} \u2192 ${arrow} ${after}`;
 }
 
 export function CustomiseStatsPanel({
@@ -83,10 +96,15 @@ export function CustomiseStatsPanel({
     return (
       <View style={styles.panel} testID={testID}>
         <View style={styles.coreHeader}>
-          <Text style={styles.coreLabel} allowFontScaling>
+          <Text style={styles.coreLabel} allowFontScaling maxFontSizeMultiplier={FONT_CAP}>
             CORE
           </Text>
-          <Text style={styles.coreTotal} allowFontScaling testID={`${testID}-total`}>
+          <Text
+            style={styles.coreTotal}
+            allowFontScaling
+            maxFontSizeMultiplier={FONT_CAP}
+            testID={`${testID}-total`}
+          >
             Total {CORE_ORDER.reduce((s, k) => s + after[k], 0)}
           </Text>
         </View>
@@ -96,32 +114,21 @@ export function CustomiseStatsPanel({
             const a = after[id];
             const delta = a - b;
             return (
-              <View key={id} style={styles.coreRow} testID={`${testID}-core-${id}`}>
-                <Text style={styles.attrLabel} allowFontScaling>
+              <View key={id} style={styles.coreCell} testID={`${testID}-core-${id}`}>
+                <Text style={styles.attrLabel} allowFontScaling maxFontSizeMultiplier={FONT_CAP}>
                   {ATTR_FACEOFF[id]}
                 </Text>
                 {previewing && delta !== 0 ? (
                   <Text
                     style={[styles.value, delta > 0 ? styles.gain : styles.loss]}
                     allowFontScaling
+                    maxFontSizeMultiplier={FONT_CAP}
                   >
-                    {b} → {a}
+                    {previewLine(b, a)}
                   </Text>
                 ) : (
-                  <Text style={styles.value} allowFontScaling>
+                  <Text style={styles.value} allowFontScaling maxFontSizeMultiplier={FONT_CAP}>
                     {a}
-                  </Text>
-                )}
-                {previewing && delta !== 0 ? (
-                  <Text
-                    style={[styles.delta, delta > 0 ? styles.gain : styles.loss]}
-                    allowFontScaling
-                  >
-                    {delta > 0 ? `+${delta}` : `\u2212${Math.abs(delta)}`}
-                  </Text>
-                ) : (
-                  <Text style={styles.deltaMuted} allowFontScaling>
-                    {' '}
                   </Text>
                 )}
               </View>
@@ -142,27 +149,32 @@ export function CustomiseStatsPanel({
           const a = after[id];
           const contrib = contributionFromPart(slotKind, equippedPartId, id);
           return (
-            <View key={id} style={styles.secRow} testID={`${testID}-sec-${id}`}>
-              <Text style={styles.attrLabel} allowFontScaling>
+            <View key={id} style={styles.secCell} testID={`${testID}-sec-${id}`}>
+              <Text style={styles.attrLabel} allowFontScaling maxFontSizeMultiplier={FONT_CAP}>
                 {ATTR_FACEOFF[id]}
               </Text>
               {previewing && a !== b ? (
                 <Text
                   style={[styles.value, a > b ? styles.gain : styles.loss]}
                   allowFontScaling
+                  maxFontSizeMultiplier={FONT_CAP}
                   testID={`${testID}-sec-${id}-preview`}
                 >
-                  {b} → {a}
+                  {previewLine(b, a)}
                 </Text>
               ) : (
-                <View style={styles.equippedCol}>
-                  <Text style={styles.value} allowFontScaling>
+                <View style={styles.equippedRow}>
+                  <Text style={styles.value} allowFontScaling maxFontSizeMultiplier={FONT_CAP}>
                     {b}
                   </Text>
                   {contrib !== 0 && !previewing ? (
-                    <Text style={styles.fromPart} allowFontScaling>
-                      ({contrib > 0 ? `+${contrib}` : `\u2212${Math.abs(contrib)}`} from{' '}
-                      {equippedPartLabel})
+                    <Text
+                      style={[styles.fromPart, contrib > 0 ? styles.gain : styles.loss]}
+                      allowFontScaling
+                      maxFontSizeMultiplier={FONT_CAP}
+                    >
+                      {contrib > 0 ? `+${contrib}` : `${MINUS}${Math.abs(contrib)}`}{' '}
+                      {equippedPartLabel}
                     </Text>
                   ) : null}
                 </View>
@@ -187,19 +199,24 @@ export function SecondaryBeforeAfter({
 }): React.ReactElement {
   return (
     <View style={styles.beforeAfter} testID={testID}>
-      <Text style={styles.beforeAfterTitle} allowFontScaling>
+      <Text style={styles.beforeAfterTitle} allowFontScaling maxFontSizeMultiplier={FONT_CAP}>
         YOUR SECONDARIES
       </Text>
       {SEC_ORDER.map((id) => {
         const b = before[id];
         const a = after[id];
+        const changed = a !== b;
         return (
           <View key={id} style={styles.beforeAfterRow} testID={`${testID}-${id}`}>
-            <Text style={styles.attrLabel} allowFontScaling>
+            <Text style={styles.attrLabel} allowFontScaling maxFontSizeMultiplier={FONT_CAP}>
               {ATTR_FACEOFF[id]}
             </Text>
-            <Text style={styles.value} allowFontScaling>
-              {b === a ? String(b) : `${b}  →  ${a}`}
+            <Text
+              style={[styles.value, changed ? (a > b ? styles.gain : styles.loss) : null]}
+              allowFontScaling
+              maxFontSizeMultiplier={FONT_CAP}
+            >
+              {changed ? previewLine(b, a) : String(b)}
             </Text>
           </View>
         );
@@ -210,7 +227,7 @@ export function SecondaryBeforeAfter({
 
 const styles = StyleSheet.create({
   panel: {
-    height: 86,
+    height: 100,
     borderWidth: 2,
     borderColor: garageTag.graphite,
     borderRadius: 6,
@@ -223,16 +240,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     columnGap: 8,
-    rowGap: 2,
+    rowGap: 4,
   },
-  secRow: {
+  secCell: {
     width: '31%',
+    gap: 0,
+  },
+  equippedRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
+    flexWrap: 'wrap',
     gap: 4,
-  },
-  equippedCol: {
-    flexShrink: 1,
   },
   coreHeader: {
     flexDirection: 'row',
@@ -241,57 +259,51 @@ const styles = StyleSheet.create({
   },
   coreLabel: {
     fontWeight: '800',
-    fontSize: 10,
+    fontSize: garageTag.type.label,
+    lineHeight: 16,
     color: garageTag.graphite,
     letterSpacing: 0.8,
   },
   coreTotal: {
     fontWeight: '700',
-    fontSize: 10,
-    color: garageTag.graphite,
+    fontSize: garageTag.type.label,
+    lineHeight: 16,
+    color: garageTag.labelInk,
   },
   coreGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     columnGap: 10,
-    rowGap: 2,
+    rowGap: 4,
   },
-  coreRow: {
+  coreCell: {
     width: '46%',
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 6,
+    gap: 0,
   },
   attrLabel: {
-    fontWeight: '800',
-    fontSize: 9,
-    color: garageTag.steel,
+    fontWeight: '700',
+    fontSize: garageTag.type.label,
+    lineHeight: 16,
+    color: garageTag.labelInk,
     minWidth: 36,
   },
   value: {
-    fontWeight: '700',
-    fontSize: 11,
+    fontWeight: '800',
+    fontSize: garageTag.type.value,
+    lineHeight: 22,
     color: garageTag.graphite,
     fontVariant: ['tabular-nums'],
   },
   fromPart: {
-    fontWeight: '600',
-    fontSize: 8,
-    color: garageTag.steel,
-  },
-  delta: {
     fontWeight: '700',
-    fontSize: 10,
-    marginLeft: 'auto',
-  },
-  deltaMuted: {
-    width: 18,
+    fontSize: garageTag.type.label,
+    lineHeight: 16,
   },
   gain: {
-    color: '#1F6B3A',
+    color: garageTag.gain,
   },
   loss: {
-    color: '#8C372C',
+    color: garageTag.loss,
   },
   beforeAfter: {
     marginTop: 10,
@@ -300,7 +312,7 @@ const styles = StyleSheet.create({
   },
   beforeAfterTitle: {
     fontWeight: '800',
-    fontSize: 10,
+    fontSize: garageTag.type.section,
     letterSpacing: 0.8,
     color: garageTag.graphite,
     marginBottom: 4,

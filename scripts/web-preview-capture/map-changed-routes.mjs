@@ -47,6 +47,8 @@ export const ENG4_ATTRIBUTE_CAPTURE_ROUTES = [
   'Customise:shape-body-boiler',
   'Customise:confirm-purchase',
   'CreateBot:build',
+  'CreateBot:step1-points-left',
+  'CreateBot:step2-weapon',
   'Stable:retune',
   'Replay:hud-v2',
   'Replay:combat-v2-18',
@@ -82,7 +84,10 @@ const RULES = [
       'FightResult',
     ],
   },
-  { re: /apps\/game\/src\/garage\/screens\/.*[Cc]reate/, routes: ['CreateBot'] },
+  {
+    re: /apps\/game\/src\/garage\/screens\/.*[Cc]reate|apps\/game\/src\/garage\/create-bot\//,
+    routes: ['CreateBot', 'CreateBot:step1-points-left', 'CreateBot:step2-weapon'],
+  },
   {
     re: /apps\/game\/src\/garage\/.*[Cc]ustomise|apps\/game\/src\/.*customise/,
     routes: ['Customise'],

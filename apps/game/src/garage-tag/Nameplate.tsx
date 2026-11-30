@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   rivetL: { left: 8 },
   rivetR: { right: 8 },
   badge: {
-    fontSize: 11,
+    fontSize: garageTag.type.label,
     fontWeight: '800',
     letterSpacing: 1,
     textTransform: 'uppercase',
@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   name: {
-    fontSize: 16,
+    fontSize: garageTag.type.name,
     fontWeight: '800',
     letterSpacing: 1.2,
     textTransform: 'uppercase',
@@ -132,10 +132,10 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     marginTop: 2,
-    fontSize: 12,
+    fontSize: garageTag.type.label,
     fontWeight: '700',
     letterSpacing: 0.4,
-    color: garageTag.steel,
+    color: garageTag.labelInk,
     textAlign: 'center',
     width: '100%',
   },

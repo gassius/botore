@@ -61,8 +61,9 @@ export function formatStatDelta(input: FormatStatDeltaInput): FormatStatDeltaRes
         ? 'QUICK ATTACK'
         : short;
 
+  // Hair space after the arrow keeps ▼ −7 REFLEX inside a 110 pt card at 13 pt.
   return {
-    text: `${arrow} ${signed} ${label}`,
+    text: `${arrow}\u200A${signed} ${label}`,
     accessibilityLabel: `${positive ? 'Plus' : 'Minus'} ${abs} ${full}`,
     positive,
     zero,

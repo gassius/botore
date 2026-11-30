@@ -35,11 +35,11 @@ import {
   clampBotNameDraft,
 } from '../customise/botNameInput';
 import type { CoreAttributes, SecondaryAttributes } from '@botore/domain';
-import { CustomiseStatsPanel } from '../../attributes';
+import { CustomiseStatsPanel, DEFAULT_FREE_POINTS, previewFighterV2 } from '../../attributes';
+import { peekCaptureIntent } from '../../design-capture/captureIntentState';
 import {
   CUSTOMISE_BOT_SIZE,
   CUSTOMISE_SLOTS,
-  CUSTOMISE_STAGE_HEIGHT,
   CUSTOMISE_STAGE_MIN_HEIGHT,
   CUSTOMISE_STATS_PANEL_HEIGHT,
   EQUIPPED_CONFIRM_MS,
@@ -58,13 +58,34 @@ import {
   paintUiAlias,
   weaponUiAlias,
 } from '../loadout/proofCatalogue';
+import { resolvePaintVisual } from '../../assembler/paints';
 import { useGarageSession } from '../LoadoutSessionContext';
 
-/** Customisation domain — mounts into shell Customise slot. */
+export type CustomiseCreateDraft = {
+  readonly displayName: string;
+  readonly paintId: string;
+  readonly weaponId: string;
+  readonly freePoints?: CoreAttributes;
+  readonly helperText?: string;
+  readonly busy?: boolean;
+  readonly error?: string | null;
+  readonly onPaintChange: (paintId: string) => void;
+  readonly onWeaponChange: (weaponId: string) => void;
+  readonly onNameChange: (name: string) => void;
+  readonly onCreate: () => void;
+};
+
+/** Customisation domain — mounts into shell Customise slot (or Create Bot look step). */
 export function CustomiseScreen(props: {
   onBack: () => void;
   onSaved?: () => void;
+  /** Create Bot Step 2 — same component, paint+weapon only, instant picks. */
+  mode?: 'edit' | 'create';
+  createDraft?: CustomiseCreateDraft;
+  createProgress?: React.ReactNode;
 }): React.ReactElement {
+  const createMode = props.mode === 'create' && props.createDraft != null;
+  const draft = props.createDraft;
   const {
     loadout,
     canProgress,
@@ -82,10 +103,10 @@ export function CustomiseScreen(props: {
   const uiAudio = useTrialUiAudio({ muted, musicEnabled, effectsEnabled });
   const { balance: coinBalance } = useCoinBalance();
   const forced = useForcedSessionFailure();
-  const [tab, setTab] = useState<CustomiseSlotId>('weapon');
+  const [tab, setTab] = useState<CustomiseSlotId>(createMode ? 'paint' : 'weapon');
   const [equipFlash, setEquipFlash] = useState(false);
   /** B3: chips + stats panel only when fightRulesVersion is combat-v2. */
-  const [showV2Stats, setShowV2Stats] = useState(() => isDesignCaptureEnabled());
+  const [showV2Stats, setShowV2Stats] = useState(() => isDesignCaptureEnabled() || createMode);
   /** Server snapshot for the equipped loadout (free + quirk included). */
   const [serverCore, setServerCore] = useState<CoreAttributes | null>(null);
   const [serverSec, setServerSec] = useState<SecondaryAttributes | null>(null);
@@ -111,6 +132,8 @@ export function CustomiseScreen(props: {
   const lastCaptureScenario = useRef<string | null>(null);
   const captureEquipArmed = useRef(false);
   const captureEquipHold = useRef(false);
+  /** Create Look: freeze entry weapon so pending picks show a delta (B2). */
+  const [createEquippedWeaponId] = useState(() => props.createDraft?.weaponId ?? 'weapon-sword');
   /** Design-capture: remount strip at a whole snap stop (hazard / unlocked weapons). */
   const [capturePickerIndex, setCapturePickerIndex] = useState(0);
   const preview = loadout.pendingLoadout;
@@ -404,19 +427,24 @@ export function CustomiseScreen(props: {
       : cards.map((c) => {
           const {
             statChips: _s,
-            statChipsMore: _m,
             noStatChange: _n,
             ...rest
           } = c as T & {
             statChips?: unknown;
-            statChipsMore?: unknown;
             noStatChange?: unknown;
           };
           return rest as T;
         });
   const activeCards = stripChips(
-    isShapeSlot(tab) ? shapeCards : tab === 'paint' ? capturePaintCards : weaponCards,
-  );
+    (isShapeSlot(tab)
+      ? shapeCards
+      : tab === 'paint'
+        ? capturePaintCards
+        : weaponCards) as readonly {
+      statChips?: unknown;
+      noStatChange?: unknown;
+    }[],
+  ) as PartPickerCard[];
   const ownedCount = isShapeSlot(tab)
     ? PROOF_SHAPES[tab].length
     : tab === 'paint'
@@ -542,6 +570,215 @@ export function CustomiseScreen(props: {
     // Retry must still do something — re-hydrate from the server.
     void retryHydration();
   };
+
+  // —— Create Bot Step 2 (1amjtrf0x3m): same chrome, Paint+Weapon only ——
+  if (createMode && draft) {
+    const createPaintAlias = paintUiAlias(draft.paintId);
+    const createWeaponAlias = weaponUiAlias(draft.weaponId);
+    // M1: solids only — Hazard / Racing stay Customise-only.
+    const createPaintCards = buildPaintPickerCards(createPaintAlias).filter((card) => {
+      const paint = PROOF_PAINTS.find((p) => p.partId === card.id);
+      return paint != null && resolvePaintVisual(paint.uiAlias).kind === 'solid';
+    });
+    const createWeaponCards = buildWeaponPickerCards(createWeaponAlias);
+    const forceWeaponTab =
+      isDesignCaptureEnabled() && peekCaptureIntent().homeScenario === 'step2-weapon';
+    const createTab: 'paint' | 'weapon' = forceWeaponTab || tab === 'weapon' ? 'weapon' : 'paint';
+    const createCards = createTab === 'paint' ? createPaintCards : createWeaponCards;
+    const createOwned = createTab === 'paint' ? createPaintCards.length : PROOF_WEAPONS.length;
+    const createSlotLabel = createTab === 'paint' ? 'Starting paint' : 'Starting weapon';
+    const createDisplay = playerFacingDisplayName(draft.displayName || 'Bot');
+    const createBusy = draft.busy === true;
+    // Baseline weapon frozen on Look mount; pending = current pick (B2).
+    const createBaseSnap = previewFighterV2({
+      free: draft.freePoints ?? DEFAULT_FREE_POINTS,
+      equipment: { weapon: createEquippedWeaponId, arms: 'arms-stock' },
+    });
+    const createWeaponLabel =
+      PROOF_WEAPONS.find((w) => w.partId === createEquippedWeaponId)?.label ?? 'Weapon';
+    return (
+      <ScreenChrome
+        testID="slot-create-bot"
+        // Scroll under insets so stageCreate keeps ≥200 and the head stays unclipped.
+        scroll
+        footer={
+          <View style={styles.createFooterCol} testID="create-bot-look-footer">
+            {draft.error ? (
+              <Text
+                style={styles.createError}
+                allowFontScaling
+                testID="create-bot-error"
+                accessibilityRole="alert"
+              >
+                {draft.error}
+              </Text>
+            ) : null}
+            <View style={styles.actions} testID="create-bot-look-actions">
+              <SecondaryButton
+                label="Back"
+                onPress={() => {
+                  if (createBusy) return;
+                  uiAudio.playCue('uiBack');
+                  props.onBack();
+                }}
+                disabled={createBusy}
+                onDisabledPress={() => uiAudio.playCue('uiError')}
+                style={styles.discard}
+                testID="create-bot-look-back"
+              />
+              <PrimaryButton
+                label={createBusy ? 'Creating…' : 'Create bot'}
+                onPress={() => {
+                  draft.onCreate();
+                }}
+                disabled={createBusy || createDisplay.trim().length === 0}
+                onDisabledPress={() => uiAudio.playCue('uiError')}
+                busy={createBusy}
+                style={styles.equip}
+                testID="create-bot-submit"
+              />
+            </View>
+          </View>
+        }
+      >
+        <View style={styles.createBody} testID="create-bot-look-body">
+          <ScreenHeader
+            title="Create Bot"
+            {...(createBusy
+              ? {}
+              : {
+                  onBack: () => {
+                    uiAudio.playCue('uiBack');
+                    props.onBack();
+                  },
+                })}
+            right={<CoinBalance testID="create-bot-coin-balance" />}
+            testID="create-bot-header"
+          />
+          {props.createProgress ?? null}
+          <View style={[styles.stage, styles.stageCreate]} testID="create-bot-look-stage">
+            <View style={styles.floor} />
+            <BotAssemblerSlot
+              loadout={{
+                chassisId: 'chassis-basic',
+                paintId: draft.paintId,
+                weaponId: draft.weaponId,
+              }}
+              facing="right"
+              paintId={draft.paintId}
+              weaponId={draft.weaponId}
+              motionPose="idle"
+              size={CUSTOMISE_BOT_SIZE}
+              label="New bot look preview"
+              style={[styles.hero, styles.heroCreate]}
+              testID="create-bot-assembler"
+            />
+            <View style={styles.nameplateRowCreate} testID="create-bot-nameplate-row">
+              {nameEditing ? (
+                <TextInput
+                  value={pendingName}
+                  onChangeText={(text) => {
+                    const next = clampBotNameDraft(text);
+                    setPendingName(next);
+                    draft.onNameChange(next);
+                  }}
+                  maxLength={BOT_DISPLAY_NAME_MAX_LEN}
+                  autoFocus
+                  onBlur={() => setNameEditing(false)}
+                  style={styles.nameInput}
+                  testID="create-bot-nameplate-input"
+                  accessibilityLabel="Bot name"
+                  {...BOT_NAME_INPUT_IME_PROPS}
+                />
+              ) : (
+                <Nameplate
+                  name={createDisplay}
+                  style={styles.nameplate}
+                  testID="create-bot-nameplate"
+                />
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit name"
+                onPress={() => {
+                  setPendingName(clampBotNameDraft(draft.displayName));
+                  setNameEditing(true);
+                }}
+                style={styles.nameEdit}
+                testID="create-bot-nameplate-edit"
+              >
+                <Text style={styles.nameEditMark} allowFontScaling>
+                  ✎
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {/* B2: local draft snapshot — no getFighterAttributes on an owned bot. */}
+          <View style={{ height: CUSTOMISE_STATS_PANEL_HEIGHT, flexShrink: 0 }}>
+            <CustomiseStatsPanel
+              mode="secondaries"
+              baseCore={createBaseSnap.core}
+              baseSec={createBaseSnap.sec}
+              equippedPartId={createEquippedWeaponId}
+              pendingPartId={draft.weaponId}
+              equippedPartLabel={createWeaponLabel}
+              slotKind="weapon"
+              testID="create-bot-stats-panel"
+            />
+          </View>
+
+          <TabBar
+            tabs={[
+              { id: 'paint', label: 'Paint' },
+              { id: 'weapon', label: 'Weapon' },
+            ]}
+            selectedId={createTab}
+            compact
+            onSelect={(id) => {
+              uiAudio.playCue('uiTab');
+              setTab(id as CustomiseSlotId);
+            }}
+            testID="create-bot-look-tabs"
+          />
+
+          <View style={styles.pickerMeta} testID="create-bot-look-picker-meta">
+            <Text style={styles.pickerTitle} allowFontScaling>
+              {createSlotLabel}
+            </Text>
+            <Text style={styles.pickerHint} allowFontScaling>
+              {createOwned} to choose · swipe →
+            </Text>
+          </View>
+
+          <PartPickerStrip
+            key={`create-look-${createTab}`}
+            cards={createCards}
+            onSelect={(cardId) => {
+              if (createTab === 'paint') {
+                draft.onPaintChange(cardId);
+              } else {
+                draft.onWeaponChange(cardId);
+              }
+              if (shouldPlaySelectCue(true)) uiAudio.playCue('select');
+            }}
+            testID="create-bot-look-picker"
+          />
+
+          {draft.helperText ? (
+            <Text
+              style={styles.createHelper}
+              allowFontScaling
+              numberOfLines={2}
+              testID="create-bot-helper"
+            >
+              {draft.helperText}
+            </Text>
+          ) : null}
+        </View>
+      </ScreenChrome>
+    );
+  }
 
   if (!canProgress || !preview || !loadout.confirmedLoadout) {
     return (
@@ -808,13 +1045,21 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     minHeight: 0,
-    gap: 10,
+    // Signed-off vertical rhythm: gap 8 (was 10) so 390×844 clears footer (B1).
+    gap: 8,
+  },
+  /** Create Look: scroll body; stage sized to sprite so the head stays clear. */
+  createBody: {
+    flexGrow: 1,
+    minHeight: 0,
+    gap: 6,
+    paddingBottom: 12,
   },
   stage: {
     flexGrow: 1,
     flexShrink: 1,
     minHeight: CUSTOMISE_STAGE_MIN_HEIGHT,
-    maxHeight: CUSTOMISE_STAGE_HEIGHT,
+    // No maxHeight — stage fills leftover space (1amjtrf0x3f soft target ~220).
     borderWidth: garageTag.outline,
     borderColor: garageTag.graphite,
     borderRadius: garageTag.cutCorner,
@@ -822,6 +1067,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'flex-end',
+  },
+  stageCreate: {
+    // AD @ 6dda921: was 100 (clipped head). Floor ≥ CUSTOMISE_STAGE_MIN_HEIGHT (200);
+    // size to sprite + top inset + nameplate so helmet clears under 47/48 insets.
+    minHeight: CUSTOMISE_BOT_SIZE + 100,
+    flexShrink: 0,
+    flexGrow: 0,
   },
   floor: {
     position: 'absolute',
@@ -837,9 +1089,15 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    top: -8,
+    // top ≥ 0 — was -8 and clipped the head (1amjtrf0x3f).
+    top: 0,
     bottom: 48,
     justifyContent: 'center',
+  },
+  /** Create Look — pad top so kit-v003 helmet clears stage border. */
+  heroCreate: {
+    top: 24,
+    bottom: 52,
   },
   nameplateRow: {
     flexDirection: 'row',
@@ -848,11 +1106,19 @@ const styles = StyleSheet.create({
     zIndex: 2,
     gap: 6,
   },
+  nameplateRowCreate: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
+    zIndex: 2,
+    gap: 6,
+  },
   nameplate: {
     marginBottom: 0,
     paddingHorizontal: 22,
-    paddingVertical: 5,
-    minHeight: 0,
+    paddingVertical: 4,
+    minHeight: 36,
+    height: 36,
     backgroundColor: garageTag.white,
   },
   // No textTransform here: Android controlled TextInput + textTransform/IME
@@ -893,18 +1159,25 @@ const styles = StyleSheet.create({
   },
   pickerTitle: {
     color: garageTag.graphite,
-    fontSize: 12,
+    fontSize: garageTag.type.section,
     fontWeight: '800',
     letterSpacing: 1.2,
     textTransform: 'uppercase',
   },
   pickerHint: {
-    color: '#6B6356',
-    fontSize: 11,
+    color: garageTag.labelInk,
+    fontSize: garageTag.type.hint,
     fontWeight: '600',
   },
   footerCol: {
     gap: 10,
+    // No marginTop — ScreenChrome footer already has paddingTop 12 (B1).
+  },
+  /** Create Look: Back/Create only. Helper lives below the strip in createBody. */
+  createFooterCol: {
+    gap: 6,
+    backgroundColor: garageTag.paper,
+    zIndex: 2,
   },
   actions: {
     flexDirection: 'row',
@@ -915,9 +1188,11 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     flexShrink: 0,
     width: 128,
+    minHeight: 52,
   },
   equip: {
     flex: 1,
+    minHeight: 52,
   },
   coinToast: {
     backgroundColor: '#F8E4D8',
@@ -936,6 +1211,19 @@ const styles = StyleSheet.create({
   coinToastDetail: {
     color: garageTag.graphite,
     fontWeight: '600',
-    fontSize: 13,
+    fontSize: garageTag.type.label,
+  },
+  createHelper: {
+    textAlign: 'center',
+    fontSize: garageTag.type.label,
+    fontWeight: '600',
+    color: garageTag.labelInk,
+    flexShrink: 0,
+  },
+  createError: {
+    textAlign: 'center',
+    fontWeight: '700',
+    fontSize: garageTag.type.label,
+    color: garageTag.error,
   },
 });

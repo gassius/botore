@@ -14,7 +14,7 @@ export type TabBarProps = {
   selectedId: string;
   onSelect: (id: string) => void;
   /**
-   * D3 Customise: 38pt visual tabs with hitSlop so the press target stays ≥48pt.
+   * Customise: 44 pt content-width tabs, 14 pt labels (1amjtrf0x3f).
    * Default keeps full touchMin height for other screens.
    */
   compact?: boolean;
@@ -29,9 +29,12 @@ export function TabBar({
   compact = false,
   testID,
 }: TabBarProps): React.ReactElement {
-  const hitSlop = compact ? { top: 5, bottom: 5, left: 0, right: 0 } : undefined;
   return (
-    <View style={styles.row} accessibilityRole="tablist" testID={testID}>
+    <View
+      style={[styles.row, compact ? styles.rowCompact : null]}
+      accessibilityRole="tablist"
+      testID={testID}
+    >
       {tabs.map((tab) => {
         const disabled = tab.disabled === true;
         const selected = !disabled && tab.id === selectedId;
@@ -44,7 +47,6 @@ export function TabBar({
               disabled ? ', unavailable' : ''
             }`}
             disabled={disabled}
-            hitSlop={hitSlop}
             onPress={() => {
               if (!disabled) onSelect(tab.id);
             }}
@@ -64,6 +66,7 @@ export function TabBar({
               ]}
               numberOfLines={1}
               allowFontScaling
+              maxFontSizeMultiplier={1.2}
             >
               {tab.label}
             </Text>
@@ -77,23 +80,33 @@ export function TabBar({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    gap: 5,
+    gap: 4,
+    flexWrap: 'nowrap',
+  },
+  rowCompact: {
+    // Distribute leftover space between tabs without shrinking labels.
+    justifyContent: 'space-between',
+    width: '100%',
   },
   tab: {
-    flex: 1,
     borderWidth: 2.5,
     borderColor: garageTag.graphite,
     borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 2,
   },
   tabDefault: {
+    flex: 1,
     minHeight: garageTag.touchMin,
+    paddingHorizontal: 2,
   },
   tabCompact: {
-    height: 38,
-    minHeight: 38,
+    // Content-width — never flexShrink (B1: WEAPON must not ellipsize).
+    flexGrow: 0,
+    flexShrink: 0,
+    height: garageTag.touchFloor,
+    minHeight: garageTag.touchFloor,
+    paddingHorizontal: 3,
   },
   tabSelected: {
     backgroundColor: garageTag.mustard,
@@ -108,15 +121,15 @@ const styles = StyleSheet.create({
   },
   label: {
     fontWeight: '800',
-    fontSize: 14,
+    fontSize: garageTag.type.tab,
     letterSpacing: 1,
     textTransform: 'uppercase',
-    color: garageTag.steel,
+    color: garageTag.labelInk,
   },
   labelCompact: {
     fontWeight: '800',
-    fontSize: 10.5,
-    letterSpacing: 0.3,
+    fontSize: garageTag.type.tab,
+    letterSpacing: 0,
     textTransform: 'uppercase',
     color: garageTag.graphite,
   },
@@ -124,6 +137,6 @@ const styles = StyleSheet.create({
     color: garageTag.graphite,
   },
   labelDisabled: {
-    color: garageTag.steel,
+    color: garageTag.labelInk,
   },
 });

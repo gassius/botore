@@ -5,27 +5,30 @@
  * Phone reference frame: 390×844.
  */
 
-/** D7 Customise paints + weapons carousel (A6 TILES-SPEC). */
+/** D7 Customise paints + weapons carousel (A6 TILES-SPEC + 1amjtrf0x3f). */
 export const CUSTOMISE_CAROUSEL = {
-  /** Fixed tile width (pt). */
-  tileWidth: 105,
-  /** Tile height (pt) — UX-2 taller cards (100×168) for chips; keep width 105. */
-  tileHeight: 168,
-  /** Gap between tiles (pt). */
-  gap: 11,
+  /** Fixed tile width (pt) — 110 so ▼ −7 REFLEX fits at 13 pt. */
+  tileWidth: 110,
   /**
-   * Clipped carousel viewport width (pt): `3×105 + 2×11 = 337`.
+   * Tile height (pt) — art 52 + name + 4×20pt chips (~165 content) in 174 so
+   * the strip (height == tile) clears EQUIP by ≥12 pt at 390×844 (B1).
+   */
+  tileHeight: 174,
+  /** Gap between tiles (pt). */
+  gap: 8,
+  /**
+   * Clipped carousel viewport width (pt): `3×110 + 2×8 = 346`.
    * No content padding inside the clip — otherwise a 4th tile peeks.
    */
-  viewportClip: 337,
+  viewportClip: 346,
   /** Snap pitch (= tileWidth + gap). */
-  snapInterval: 116,
+  snapInterval: 118,
   /** Whole tiles visible at rest. */
   visibleCount: 3,
   /** Full-tile canvas including check overhang (A6 tile-paint / tile-weapon). */
   tileCanvasWidth: 114,
   tileCanvasHeight: 140,
-  /** Check badge overhang above / right of the 105×128 tile. */
+  /** Check badge overhang above / right of the tile. */
   tileOverhang: 9,
 } as const;
 
