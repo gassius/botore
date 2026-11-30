@@ -101,9 +101,11 @@ export function BuildSteppers({
         </View>
       </View>
 
-      <Text style={styles.leanCopy} allowFontScaling numberOfLines={1}>
-        {create ? 'grey = frame · gold = yours' : frameLeanCopy}
-      </Text>
+      {create ? null : (
+        <Text style={styles.leanCopy} allowFontScaling numberOfLines={1}>
+          {frameLeanCopy}
+        </Text>
+      )}
 
       <View
         style={[styles.presets, create ? styles.presetsCreate : null]}
@@ -126,11 +128,14 @@ export function BuildSteppers({
               testID={`${testID}-preset-${p.id}`}
             >
               <Text
-                style={[styles.presetText, selected ? styles.presetTextOn : null]}
-                allowFontScaling={false}
+                style={[
+                  styles.presetText,
+                  create ? styles.presetTextCreate : null,
+                  selected ? styles.presetTextOn : null,
+                ]}
+                allowFontScaling
+                maxFontSizeMultiplier={1.2}
                 numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.7}
               >
                 {p.label}
               </Text>
@@ -154,7 +159,11 @@ export function BuildSteppers({
                 accessibilityLabel={`Decrease ${ATTR_FULL[key]}`}
                 disabled={!gate.canDecrement}
                 onPress={() => adjust(key, -1)}
-                style={[styles.stepBtn, !gate.canDecrement ? styles.stepBtnOff : null]}
+                style={[
+                  styles.stepBtn,
+                  create ? styles.stepBtnCreate : null,
+                  !gate.canDecrement ? styles.stepBtnOff : null,
+                ]}
                 testID={`${testID}-dec-${key}`}
               >
                 <Text
@@ -178,7 +187,11 @@ export function BuildSteppers({
                 accessibilityLabel={`Increase ${ATTR_FULL[key]}`}
                 disabled={!gate.canIncrement}
                 onPress={() => adjust(key, 1)}
-                style={[styles.stepBtn, !gate.canIncrement ? styles.stepBtnOff : null]}
+                style={[
+                  styles.stepBtn,
+                  create ? styles.stepBtnCreate : null,
+                  !gate.canIncrement ? styles.stepBtnOff : null,
+                ]}
                 testID={`${testID}-inc-${key}`}
               >
                 <Text
@@ -194,7 +207,7 @@ export function BuildSteppers({
       </View>
 
       <Text style={[styles.secTitle, create ? styles.secTitleCreate : null]} allowFontScaling>
-        {create ? `SECONDARIES with ${weaponLabel} · change it on the next step` : 'SECONDARIES'}
+        {create ? `SECONDARIES · ${weaponLabel}` : 'SECONDARIES'}
       </Text>
       <View style={styles.secGrid} testID={`${testID}-secondaries`}>
         {SEC_ORDER.map((id) => {
@@ -257,7 +270,8 @@ const styles = StyleSheet.create({
   /** 1amjtrf0x3m D1: compress so name+build+secondaries fit 390×844 without scroll. */
   rootCreate: {
     gap: 4,
-    flexShrink: 1,
+    // Do not shrink — helper must sit below secondaries, not draw through them.
+    flexShrink: 0,
   },
   stepHeader: {
     flexDirection: 'row',
@@ -299,12 +313,15 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 6,
   },
-  /** One row of five × 62×36 + 6pt gaps = 334 (no wrap). */
+  /**
+   * One row, 36 pt tall, 6 pt gaps. Equal flex so “Balanced” fits at ≥13 pt
+   * without ellipsis (fixed 62 was clipping Balan…).
+   */
   presetsCreate: {
     flexWrap: 'nowrap',
-    width: 5 * 62 + 4 * 6,
-    alignSelf: 'center',
-    gap: 6,
+    width: '100%',
+    alignSelf: 'stretch',
+    gap: 4,
   },
   preset: {
     minWidth: 62,
@@ -318,13 +335,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   presetCreate: {
-    width: 62,
-    height: 36,
-    minWidth: 62,
-    minHeight: 36,
-    paddingHorizontal: 2,
+    flexGrow: 1,
     flexShrink: 0,
-    flexGrow: 0,
+    flexBasis: 0,
+    height: 36,
+    minHeight: 36,
+    // 0 pad + tracking pulls “Balanced” into the equal column at 13 pt.
+    paddingHorizontal: 0,
   },
   presetOn: {
     backgroundColor: garageTag.mustard,
@@ -334,6 +351,11 @@ const styles = StyleSheet.create({
     fontSize: garageTag.type.label,
     color: garageTag.graphite,
   },
+  /** Keep ≥13 pt; never shrink-to-fit below the type floor. */
+  presetTextCreate: {
+    fontSize: garageTag.type.label,
+    letterSpacing: -0.6,
+  },
   presetTextOn: {
     color: garageTag.graphite,
   },
@@ -341,7 +363,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   steppersCreate: {
-    gap: 2,
+    gap: 1,
   },
   stepperRow: {
     flexDirection: 'row',
@@ -350,8 +372,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   stepperRowCreate: {
-    minHeight: 44,
-    gap: 6,
+    minHeight: 32,
+    gap: 4,
   },
   stepBtn: {
     width: 44,
@@ -362,6 +384,11 @@ const styles = StyleSheet.create({
     backgroundColor: garageTag.mustard,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  /** Create: 32 pt ± so Step 1 clears the footer helper. */
+  stepBtnCreate: {
+    width: 32,
+    height: 32,
   },
   stepBtnOff: {
     backgroundColor: garageTag.paper,
@@ -435,8 +462,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   secCellCreate: {
-    minHeight: 40,
-    paddingVertical: 2,
+    minHeight: 30,
+    paddingVertical: 0,
   },
   secLabel: {
     fontWeight: '800',

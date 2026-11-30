@@ -89,6 +89,7 @@ export function CreateBotScreen(props: {
     }
     if (home === 'points-left') {
       // 3 points left → NEXT disabled as SPEND ALL 6 POINTS.
+      // Always re-apply so rollName / Balanced default cannot wipe the still.
       setFreePoints({ str: 2, spd: 1, agi: 0, sta: 0 });
       setStep('nameBuild');
       return;
@@ -102,6 +103,14 @@ export function CreateBotScreen(props: {
     }
     setStep('nameBuild');
   }, [showAtCap, trimmed]);
+
+  // Capture stills: keep points-left applied even if name settles later.
+  useEffect(() => {
+    if (!isDesignCaptureEnabled()) return;
+    if (peekCaptureIntent().homeScenario !== 'points-left') return;
+    setFreePoints({ str: 2, spd: 1, agi: 0, sta: 0 });
+    setStep('nameBuild');
+  }, []);
 
   const rollName = useCallback(async () => {
     try {
@@ -285,30 +294,48 @@ export function CreateBotScreen(props: {
       scroll={false}
       footer={
         <View style={styles.footer}>
-          <PrimaryButton
-            label={primaryLabel}
-            onPress={() => {
-              if (!nameOk) {
-                setNameEmptyAttempt(true);
+          {/* Own row between secondaries and CTA — never over BLOCK/DODGE/REFLEX (D1). */}
+          <Text style={styles.helper} allowFontScaling testID="create-bot-helper">
+            Bot {nextSlot} of {cap} · your 6 points lock when the bot is created
+          </Text>
+          {error ? (
+            <Text
+              style={styles.error}
+              allowFontScaling
+              testID="create-bot-error"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
+              {error}
+            </Text>
+          ) : null}
+          {/* Ready gate for CreateBot:step1-points-left — wraps visible CTA (not 0×0). */}
+          <View testID={left > 0 ? 'create-bot-step1-points-left-ready' : 'create-bot-next-wrap'}>
+            <PrimaryButton
+              label={primaryLabel}
+              onPress={() => {
+                if (!nameOk) {
+                  setNameEmptyAttempt(true);
+                  uiAudio.playCue('uiError');
+                  return;
+                }
+                if (left > 0) {
+                  uiAudio.playCue('uiError');
+                  return;
+                }
+                uiAudio.playCue('uiConfirm');
+                setError(null);
+                setStep('look');
+              }}
+              disabled={primaryDisabled}
+              onDisabledPress={() => {
+                if (!nameOk) setNameEmptyAttempt(true);
                 uiAudio.playCue('uiError');
-                return;
-              }
-              if (left > 0) {
-                uiAudio.playCue('uiError');
-                return;
-              }
-              uiAudio.playCue('uiConfirm');
-              setError(null);
-              setStep('look');
-            }}
-            disabled={primaryDisabled}
-            onDisabledPress={() => {
-              if (!nameOk) setNameEmptyAttempt(true);
-              uiAudio.playCue('uiError');
-            }}
-            style={styles.primary}
-            testID="create-bot-next"
-          />
+              }}
+              style={styles.primary}
+              testID="create-bot-next"
+            />
+          </View>
         </View>
       }
     >
@@ -402,27 +429,6 @@ export function CreateBotScreen(props: {
           mode="create"
           testID="create-bot-build"
         />
-
-        {/* Capture ready signal for CreateBot:step1-points-left */}
-        {left > 0 ? (
-          <View testID="create-bot-build-points-left" style={styles.captureProbe} />
-        ) : null}
-
-        <Text style={styles.helper} allowFontScaling testID="create-bot-helper">
-          Bot {nextSlot} of {cap} · your 6 points lock when the bot is created
-        </Text>
-
-        {error ? (
-          <Text
-            style={styles.error}
-            allowFontScaling
-            testID="create-bot-error"
-            accessibilityRole="alert"
-            accessibilityLiveRegion="polite"
-          >
-            {error}
-          </Text>
-        ) : null}
       </View>
     </ScreenChrome>
   );
@@ -431,8 +437,9 @@ export function CreateBotScreen(props: {
 const styles = StyleSheet.create({
   form: {
     flex: 1,
-    gap: 6,
+    gap: 2,
     minHeight: 0,
+    overflow: 'hidden',
   },
   hero: {
     width: '100%',
@@ -450,7 +457,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   spriteBox: {
-    width: 110,
+    width: 96,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -500,7 +507,7 @@ const styles = StyleSheet.create({
   },
   reroll: {
     alignSelf: 'flex-start',
-    minHeight: 36,
+    minHeight: 28,
     paddingHorizontal: 10,
     borderWidth: 2,
     borderColor: garageTag.graphite,
@@ -520,7 +527,10 @@ const styles = StyleSheet.create({
     color: garageTag.error,
   },
   footer: {
-    gap: 0,
+    gap: 6,
+    // Paint over any residual body overflow so helper stays its own row (D1).
+    backgroundColor: garageTag.paper,
+    zIndex: 2,
   },
   primary: {
     minHeight: CREATE_BOT_LAYOUT.primaryHeight,
@@ -532,12 +542,7 @@ const styles = StyleSheet.create({
     color: garageTag.labelInk,
     flexShrink: 0,
   },
-  captureProbe: {
-    width: 0,
-    height: 0,
-  },
   error: {
-    marginTop: 4,
     textAlign: 'center',
     fontWeight: '700',
     fontSize: garageTag.type.label,

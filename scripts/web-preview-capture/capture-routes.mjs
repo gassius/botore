@@ -74,7 +74,8 @@ const SCENARIO_READY_TEST_IDS = {
   'Customise:priced': 'customise-price-paint-hazard',
   'Stable:retune': 'retune-prompt',
   'CreateBot:build': 'create-bot-build',
-  'CreateBot:step1-points-left': 'create-bot-build-points-left',
+  // Distinct from BuildSteppers' create-bot-build-points-left counter.
+  'CreateBot:step1-points-left': 'create-bot-step1-points-left-ready',
   'CreateBot:step2-weapon': 'create-bot-stats-panel',
   'Replay:hud-v2': 'fight-view-hud-near-energy',
   'Replay:combat-v2-18': 'fight-view-arena',

@@ -258,12 +258,15 @@ describe('D6 / 1amjtrf0x3m Create Bot view', () => {
     expect(screen).toContain('create-bot-reroll');
     expect(screen).toContain('create-bot-next');
     expect(screen).toContain('create-bot-helper');
+    // D2: points-left ready gate is visible text (not a 0×0 probe).
+    expect(screen).toContain('create-bot-step1-points-left-ready');
+    expect(screen).not.toContain('captureProbe');
     expect(screen).toContain('create-bot-build');
     expect(screen).toContain('mode="create"');
     expect(screen).toContain('CREATE_BOT_LAYOUT');
     expect(screen).not.toContain('create-bot-weapon-strip');
     expect(screen).not.toContain('Starting paint');
-    expect(CREATE_BOT_LAYOUT.spriteBox).toBe(218);
+    expect(CREATE_BOT_LAYOUT.spriteBox).toBe(160);
     expect(CREATE_BOT_LAYOUT.labelInk).toBe('#5E574C');
     expect(garageTag.labelInk).toBe('#5E574C');
     // Step 2 reuses Customise bot size (3f wins).
