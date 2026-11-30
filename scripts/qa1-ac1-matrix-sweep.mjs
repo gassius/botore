@@ -244,7 +244,7 @@ for i, a in enumerate(names):
             continue
         key = f"{a}|{b}"
         print(f"python matrix {key} n=${MATRIX_N}…", flush=True)
-        cells[key] = matrix_cell(a, b, n=n, key=key)
+        cells[key] = matrix_cell(a, b, n=${n}, key=key)
 payload = {
     "version": 2,
     "rulesVersion": "combat-v2",
@@ -263,10 +263,61 @@ print("wrote", ${JSON.stringify(outPath)}, flush=True)
   }
 }
 
+function expectedMatrixKeys() {
+  const keys = [];
+  for (let i = 0; i < ARCH_NAMES.length; i++) {
+    for (let j = 0; j < ARCH_NAMES.length; j++) {
+      if (i === j) continue;
+      keys.push(`${ARCH_NAMES[i]}|${ARCH_NAMES[j]}`);
+    }
+  }
+  return keys;
+}
+
 function loadMatrixRef(path) {
   const data = JSON.parse(readFileSync(path, 'utf8'));
   if (data.n !== MATRIX_N) {
     throw new Error(`reference matrix n=${data.n}, expected ${MATRIX_N}`);
+  }
+  const cells = data.cells;
+  if (!cells || typeof cells !== 'object' || Array.isArray(cells)) {
+    throw new Error('reference matrix missing or invalid cells object');
+  }
+  const keys = expectedMatrixKeys();
+  if (keys.length !== 90) {
+    throw new Error(`internal: expected 90 matrix keys, got ${keys.length}`);
+  }
+  const missing = [];
+  const bad = [];
+  for (const key of keys) {
+    const cell = cells[key];
+    if (!cell || typeof cell !== 'object') {
+      missing.push(key);
+      continue;
+    }
+    const { winPct, n } = cell;
+    if (n !== MATRIX_N) {
+      bad.push(`${key}: n=${n}`);
+      continue;
+    }
+    if (typeof winPct !== 'number' || !Number.isFinite(winPct)) {
+      bad.push(`${key}: winPct=${String(winPct)}`);
+    }
+  }
+  const extra = Object.keys(cells).filter((k) => !keys.includes(k));
+  if (missing.length > 0) {
+    throw new Error(
+      `reference matrix missing ${missing.length} cell(s), e.g. ${missing.slice(0, 5).join(', ')}`,
+    );
+  }
+  if (bad.length > 0) {
+    throw new Error(`reference matrix invalid cells: ${bad.slice(0, 8).join('; ')}`);
+  }
+  if (Object.keys(cells).length < 90) {
+    throw new Error(`reference matrix truncated: ${Object.keys(cells).length}/90 cells`);
+  }
+  if (extra.length > 0) {
+    throw new Error(`reference matrix has unexpected keys: ${extra.slice(0, 5).join(', ')}`);
   }
   return data;
 }
@@ -275,7 +326,8 @@ function runMatrixCheck(ref) {
   const errs = [];
   let worstDelta = 0;
   let worstKey = '';
-  for (const [key, refCell] of Object.entries(ref.cells)) {
+  for (const key of expectedMatrixKeys()) {
+    const refCell = ref.cells[key];
     const [a, b] = key.split('|');
     const ts = runMatrixCellTs(a, b, key, MATRIX_N);
     const delta = Math.abs(ts.winPct - refCell.winPct);
@@ -354,9 +406,9 @@ function runBuildSweep() {
   };
 }
 
-function retuneHints(matrix, sweep) {
+function retuneHints(matrix, sweep, ranMatrix, ranSweep) {
   const hints = [];
-  if (!matrix.pass) {
+  if (ranMatrix && matrix && !matrix.pass) {
     hints.push(
       'Matrix parity drift: review COMBAT_V2 tuning constants in packages/combat-engine/src/v2.ts (data/constants, not sim logic).',
     );
@@ -364,7 +416,7 @@ function retuneHints(matrix, sweep) {
       'Compare scripts/combat-v2-parity/sim.py P{} block — HP_BASE, ENERGY_*, HIT_*, DMG_*, CRIT_*, BLOCK_*, SHAKEN_*.',
     );
   }
-  if (!sweep.pass) {
+  if (ranSweep && sweep && !sweep.pass) {
     if (sweep.minPct < SWEEP_MIN_PP) {
       hints.push(
         `Sweep min ${sweep.minPct}% < ${SWEEP_MIN_PP}%: STA-0 dumps likely too weak — HP_BASE / ENERGY_BASE / ENERGY_PER_STA.`,
@@ -382,32 +434,42 @@ function retuneHints(matrix, sweep) {
   return hints;
 }
 
-function formatReport({ matrix, sweep, refSource, hints }) {
+function formatReport({ matrix, sweep, refSource, hints, ranMatrix, ranSweep }) {
+  const matrixBlock = ranMatrix
+    ? [
+        `cells: ${matrix.cellCount}`,
+        `worst delta: ${matrix.worstDelta.toFixed(4)} pp (${matrix.worstKey || 'n/a'})`,
+        `mismatches: ${matrix.mismatchCount}`,
+        `matrix: ${matrix.pass ? 'PASS' : 'FAIL'}`,
+      ].join('\n')
+    : '(skipped — use full run for AC1 matrix gate)';
+
+  const sweepBlock = ranSweep
+    ? [
+        `legal builds: ${sweep.buildCount}`,
+        `min: ${sweep.minPct}%  max: ${sweep.maxPct}%  balanced (3,3,3,3): ${sweep.balancedPct}%`,
+        `sweep: ${sweep.pass ? 'PASS' : 'FAIL'} (min ≥ ${SWEEP_MIN_PP}%, max ≤ ${SWEEP_MAX_PP}%)`,
+      ].join('\n')
+    : '(skipped — use full run for AC1 sweep gate)';
+
+  const overallPass = (!ranMatrix || matrix.pass) && (!ranSweep || sweep.pass);
+
   const lines = [
     '=== QA-1 AC1 combat-v2 matrix + build sweep (TypeScript engine) ===',
     `reference: ${refSource} (n=${MATRIX_N}, ±${MATRIX_TOL_PP} pp)`,
     '',
     '--- 10×10 archetype matrix ---',
-    `cells: ${matrix.cellCount}`,
-    `worst delta: ${matrix.worstDelta.toFixed(4)} pp (${matrix.worstKey || 'n/a'})`,
-    `mismatches: ${matrix.mismatchCount}`,
-    `matrix: ${matrix.pass ? 'PASS' : 'FAIL'}`,
+    matrixBlock,
     '',
     '--- 439-build sweep (60 opp × 40 fights) ---',
-    sweep.buildCount > 0 && (sweep.minPct > 0 || sweep.maxPct > 0)
-      ? [
-          `legal builds: ${sweep.buildCount}`,
-          `min: ${sweep.minPct}%  max: ${sweep.maxPct}%  balanced (3,3,3,3): ${sweep.balancedPct}%`,
-          `sweep: ${sweep.pass ? 'PASS' : 'FAIL'} (min ≥ ${SWEEP_MIN_PP}%, max ≤ ${SWEEP_MAX_PP}%)`,
-        ].join('\n')
-      : '(skipped)',
+    sweepBlock,
     '',
     '--- retune candidates (data/constants) ---',
     ...hints.map((h) => `• ${h}`),
     '',
-    `OVERALL: ${matrix.pass && sweep.pass ? 'PASS' : 'FAIL'}`,
+    `OVERALL: ${overallPass ? 'PASS' : 'FAIL'}`,
   ];
-  return lines.join('\n');
+  return { text: lines.join('\n'), overallPass };
 }
 
 function main() {
@@ -416,55 +478,56 @@ function main() {
   let refSource = MATRIX_FIXTURE;
   let tmpDir;
 
-  if (!opts.useFixture) {
+  const ranMatrix = !opts.sweepOnly;
+  const ranSweep = !opts.matrixOnly;
+  if (!ranMatrix && !ranSweep) {
+    throw new Error('specify at most one of --matrix-only or --sweep-only');
+  }
+
+  if (ranMatrix && !opts.useFixture) {
     tmpDir = mkdtempSync(join(tmpdir(), 'qa1-matrix-'));
     refPath = join(tmpDir, 'matrix-ref-20k.json');
     refSource = 'Python sim (regenerated)';
     console.error(`Regenerating Python n=${MATRIX_N} matrix → ${refPath}`);
     regenPythonMatrix(MATRIX_N, refPath);
-  } else {
+  } else if (ranMatrix) {
     console.error(`Using checked-in fixture ${MATRIX_FIXTURE}`);
   }
 
-  const ref = loadMatrixRef(refPath);
+  const ref = ranMatrix ? loadMatrixRef(refPath) : null;
 
-  let matrix = {
-    pass: true,
-    worstDelta: 0,
-    worstKey: '',
-    mismatchCount: 0,
-    mismatches: [],
-    meanRefMedian: 0,
-    cellCount: 0,
-  };
-  let sweep = {
-    pass: true,
-    buildCount: 439,
-    minPct: 0,
-    maxPct: 0,
-    balancedPct: 0,
-    bottom3: [],
-    top3: [],
-  };
+  /** @type {ReturnType<typeof runMatrixCheck> | null} */
+  let matrix = null;
+  /** @type {ReturnType<typeof runBuildSweep> | null} */
+  let sweep = null;
 
-  if (!opts.sweepOnly) {
+  if (ranMatrix) {
     console.error('Running TypeScript matrix (n=20000 per cell)…');
     matrix = runMatrixCheck(ref);
   }
-  if (!opts.matrixOnly) {
+  if (ranSweep) {
     console.error('Running 439-build sweep…');
     sweep = runBuildSweep();
   }
 
-  const hints = retuneHints(matrix, sweep);
-  const report = formatReport({ matrix, sweep, refSource, hints });
+  const hints = retuneHints(matrix, sweep, ranMatrix, ranSweep);
+  const { text: report, overallPass } = formatReport({
+    matrix,
+    sweep,
+    refSource,
+    hints,
+    ranMatrix,
+    ranSweep,
+  });
 
   if (opts.json) {
     const payload = {
       matrix,
       sweep,
       hints,
-      pass: matrix.pass && sweep.pass,
+      ranMatrix,
+      ranSweep,
+      pass: overallPass,
       constants: { ...COMBAT_V2 },
     };
     console.log(JSON.stringify(payload, null, 2));
@@ -476,7 +539,7 @@ function main() {
     rmSync(tmpDir, { recursive: true, force: true });
   }
 
-  if (!matrix.pass || !sweep.pass) {
+  if (!overallPass) {
     process.exit(1);
   }
 }
