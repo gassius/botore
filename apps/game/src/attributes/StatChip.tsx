@@ -55,9 +55,10 @@ export function StatChip({
           card ? styles.textCard : styles.textModal,
           { color: positive ? garageTag.gain : garageTag.loss },
         ]}
-        allowFontScaling
-        maxFontSizeMultiplier={1.2}
+        allowFontScaling={false}
         numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.72}
       >
         {formatted.text}
       </Text>
@@ -88,22 +89,26 @@ export function NoStatChangeLabel({
 const styles = StyleSheet.create({
   chip: {
     borderWidth: 1,
-    alignSelf: 'flex-start',
     justifyContent: 'center',
   },
   chipCard: {
+    // Stretch to card width so ▼ −7 REFLEX is not clipped (B2).
+    alignSelf: 'stretch',
+    width: '100%',
     height: 20,
     borderRadius: 10,
-    paddingHorizontal: 5,
+    paddingHorizontal: 3,
   },
   chipModal: {
+    alignSelf: 'flex-start',
     height: 22,
     borderRadius: 11,
     paddingHorizontal: 8,
   },
   text: {
     fontWeight: '700',
-    letterSpacing: 0.2,
+    letterSpacing: 0,
+    textAlign: 'center',
   },
   textCard: {
     fontSize: garageTag.type.chip,

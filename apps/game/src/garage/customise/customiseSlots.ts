@@ -15,9 +15,10 @@ import { garageTag } from '../../garage-tag/tokens';
 import { PROOF_PAINTS, PROOF_SHAPES, PROOF_WEAPONS } from '../loadout/proofCatalogue';
 import { shapeThumbnailSource } from './shapeThumbnails';
 
-/** Max chips per card — every modifier shown; no `+n more` (1amjtrf0x3f). */
-const MAX_STAT_CHIPS = 4;
-
+/**
+ * Every non-zero modifier is shown (no `+n more`). Spec: a fifth chip grows
+ * the card rather than hiding (1amjtrf0x3f).
+ */
 function chipsFromPartial(
   partial: Partial<Record<CoreKey | SecKey, number>>,
   order: readonly (CoreKey | SecKey)[],
@@ -30,7 +31,7 @@ function chipsFromPartial(
     return { statChips: [], noStatChange: true };
   }
   return {
-    statChips: ranked.slice(0, MAX_STAT_CHIPS),
+    statChips: ranked,
     noStatChange: false,
   };
 }
@@ -158,7 +159,7 @@ export const CUSTOMISE_STAGE_MIN_HEIGHT = 200;
 export const CUSTOMISE_STATS_PANEL_HEIGHT = 100;
 
 /** Horizontal picker card size — E6 / D7 snap carousel (pt). */
-export const PART_PICKER_CARD = { width: 105, height: 178 } as const;
+export const PART_PICKER_CARD = { width: 105, height: 186 } as const;
 
 /**
  * BotAssembler `size` so ~150 pt of art is visible (~68% of the box).

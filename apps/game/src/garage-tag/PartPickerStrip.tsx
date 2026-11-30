@@ -213,10 +213,10 @@ const styles = StyleSheet.create({
   strip: {
     flexGrow: 0,
     flexShrink: 0,
-    height: CARD_H + 12,
+    height: CARD_H + 8,
   },
   stripContent: {
-    paddingVertical: 6,
+    paddingVertical: 4,
   },
   card: {
     width: CARD_W,
@@ -227,8 +227,8 @@ const styles = StyleSheet.create({
     backgroundColor: garageTag.white,
     alignItems: 'center',
     paddingTop: 4,
-    paddingBottom: 6,
-    paddingHorizontal: 5,
+    paddingBottom: 4,
+    paddingHorizontal: 3,
     overflow: 'hidden',
     shadowColor: garageTag.graphite,
     shadowOffset: { width: 0, height: 3 },
@@ -267,7 +267,8 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   art: {
-    height: 68,
+    // Shorter art so 4×20pt chips fit inside the card above the footer gap.
+    height: 52,
     width: '100%',
     flexShrink: 0,
     alignItems: 'center',
@@ -275,17 +276,17 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   glyph: {
-    width: 52,
-    height: 52,
+    width: 44,
+    height: 44,
     transform: [{ rotate: '35deg' }],
   },
   swatchImage: {
-    width: 52,
-    height: 52,
+    width: 44,
+    height: 44,
   },
   shapeImage: {
-    width: 58,
-    height: 58,
+    width: 48,
+    height: 48,
   },
   paintChip: {
     width: 44,

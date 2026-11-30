@@ -43,7 +43,7 @@ describe('1amjtrf0x3f Customise readability', () => {
     expect(CUSTOMISE_STAGE_HEIGHT).toBe(220);
     expect(CUSTOMISE_STATS_PANEL_HEIGHT).toBe(100);
     expect(CUSTOMISE_BOT_SIZE).toBe(240);
-    expect(CUSTOMISE_CAROUSEL.tileHeight).toBe(178);
+    expect(CUSTOMISE_CAROUSEL.tileHeight).toBe(186);
     expect(CUSTOMISE_CAROUSEL.gap).toBe(8);
     expect(CUSTOMISE_CAROUSEL.viewportClip).toBe(331);
     expect(CUSTOMISE_CAROUSEL.snapInterval).toBe(113);

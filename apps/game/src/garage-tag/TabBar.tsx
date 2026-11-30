@@ -30,7 +30,11 @@ export function TabBar({
   testID,
 }: TabBarProps): React.ReactElement {
   return (
-    <View style={styles.row} accessibilityRole="tablist" testID={testID}>
+    <View
+      style={[styles.row, compact ? styles.rowCompact : null]}
+      accessibilityRole="tablist"
+      testID={testID}
+    >
       {tabs.map((tab) => {
         const disabled = tab.disabled === true;
         const selected = !disabled && tab.id === selectedId;
@@ -61,8 +65,7 @@ export function TabBar({
                 disabled ? styles.labelDisabled : null,
               ]}
               numberOfLines={1}
-              allowFontScaling
-              maxFontSizeMultiplier={1.2}
+              allowFontScaling={false}
             >
               {tab.label}
             </Text>
@@ -79,6 +82,11 @@ const styles = StyleSheet.create({
     gap: 4,
     flexWrap: 'nowrap',
   },
+  rowCompact: {
+    // Distribute leftover space between tabs without shrinking labels.
+    justifyContent: 'space-between',
+    width: '100%',
+  },
   tab: {
     borderWidth: 2.5,
     borderColor: garageTag.graphite,
@@ -92,12 +100,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   tabCompact: {
-    // Content-width so WEAPON never truncates (1amjtrf0x3f).
-    flexGrow: 1,
-    flexShrink: 1,
+    // Content-width — never flexShrink (B1: WEAPON must not ellipsize).
+    flexGrow: 0,
+    flexShrink: 0,
     height: garageTag.touchFloor,
     minHeight: garageTag.touchFloor,
-    paddingHorizontal: 6,
+    paddingHorizontal: 3,
   },
   tabSelected: {
     backgroundColor: garageTag.mustard,
@@ -120,7 +128,7 @@ const styles = StyleSheet.create({
   labelCompact: {
     fontWeight: '800',
     fontSize: garageTag.type.tab,
-    letterSpacing: 0.4,
+    letterSpacing: 0,
     textTransform: 'uppercase',
     color: garageTag.graphite,
   },
