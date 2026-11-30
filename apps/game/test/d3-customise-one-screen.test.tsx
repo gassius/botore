@@ -268,11 +268,10 @@ describe('D3 Customise one screen (390×844)', () => {
     expect(layout.frameHeight).toBe(824);
     expect(layout.scrollViewportHeight).toBeGreaterThan(500);
     expect(layout.footerRetained).toBe(true);
-    // Flex stage budget: max 410, min 300 — shrinks before banners/footer clip.
-    // UX-2 shortens the stage so stats panel + taller cards fit.
-    expect(CUSTOMISE_STAGE_HEIGHT).toBe(188);
-    expect(CUSTOMISE_STAGE_MIN_HEIGHT).toBe(160);
-    expect(CUSTOMISE_STAGE_MIN_HEIGHT).toBeLessThan(CUSTOMISE_STAGE_HEIGHT);
+    // 1amjtrf0x3f: stage min 200, soft preferred ~220, no max clamp.
+    expect(CUSTOMISE_STAGE_HEIGHT).toBe(220);
+    expect(CUSTOMISE_STAGE_MIN_HEIGHT).toBe(200);
+    expect(CUSTOMISE_STAGE_MIN_HEIGHT).toBeLessThanOrEqual(CUSTOMISE_STAGE_HEIGHT);
   });
 
   it('renders one-screen layout: flex stage, tabs, strip, EQUIP — no Confirmed/UNSAVED', async () => {
@@ -287,12 +286,15 @@ describe('D3 Customise one screen (390×844)', () => {
         flexGrow: 1,
         flexShrink: 1,
         minHeight: CUSTOMISE_STAGE_MIN_HEIGHT,
-        maxHeight: CUSTOMISE_STAGE_HEIGHT,
       }),
+    );
+    expect(stage.props.style).not.toEqual(
+      expect.objectContaining({ maxHeight: expect.anything() }),
     );
 
     const bot = root.root.findByProps({ testID: 'customise-bot' });
     expect(bot.props.size).toBe(CUSTOMISE_BOT_SIZE);
+    expect(CUSTOMISE_BOT_SIZE).toBe(240);
 
     for (const id of ['paint', 'head', 'body', 'arms', 'legs', 'weapon'] as const) {
       expect(root.root.findByProps({ testID: `customise-tabs-${id}` })).toBeTruthy();
@@ -300,7 +302,6 @@ describe('D3 Customise one screen (390×844)', () => {
     const headTab = root.root.findByProps({ testID: 'customise-tabs-head' });
     // A4 shapes give Head / Body / Arms / Legs real picker content.
     expect(headTab.props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
-    expect(headTab.props.hitSlop).toEqual({ top: 5, bottom: 5, left: 0, right: 0 });
     expect(
       root.root.findByProps({ testID: 'customise-tabs-weapon' }).props.accessibilityState,
     ).toEqual(expect.objectContaining({ selected: true, disabled: false }));

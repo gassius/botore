@@ -39,7 +39,6 @@ import { CustomiseStatsPanel } from '../../attributes';
 import {
   CUSTOMISE_BOT_SIZE,
   CUSTOMISE_SLOTS,
-  CUSTOMISE_STAGE_HEIGHT,
   CUSTOMISE_STAGE_MIN_HEIGHT,
   CUSTOMISE_STATS_PANEL_HEIGHT,
   EQUIPPED_CONFIRM_MS,
@@ -404,12 +403,10 @@ export function CustomiseScreen(props: {
       : cards.map((c) => {
           const {
             statChips: _s,
-            statChipsMore: _m,
             noStatChange: _n,
             ...rest
           } = c as T & {
             statChips?: unknown;
-            statChipsMore?: unknown;
             noStatChange?: unknown;
           };
           return rest as T;
@@ -814,7 +811,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexShrink: 1,
     minHeight: CUSTOMISE_STAGE_MIN_HEIGHT,
-    maxHeight: CUSTOMISE_STAGE_HEIGHT,
+    // No maxHeight — stage fills leftover space (1amjtrf0x3f soft target ~220).
     borderWidth: garageTag.outline,
     borderColor: garageTag.graphite,
     borderRadius: garageTag.cutCorner,
@@ -837,7 +834,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    top: -8,
+    // top ≥ 0 — was -8 and clipped the head (1amjtrf0x3f).
+    top: 0,
     bottom: 48,
     justifyContent: 'center',
   },
@@ -851,8 +849,9 @@ const styles = StyleSheet.create({
   nameplate: {
     marginBottom: 0,
     paddingHorizontal: 22,
-    paddingVertical: 5,
-    minHeight: 0,
+    paddingVertical: 4,
+    minHeight: 36,
+    height: 36,
     backgroundColor: garageTag.white,
   },
   // No textTransform here: Android controlled TextInput + textTransform/IME
@@ -893,18 +892,19 @@ const styles = StyleSheet.create({
   },
   pickerTitle: {
     color: garageTag.graphite,
-    fontSize: 12,
+    fontSize: garageTag.type.section,
     fontWeight: '800',
     letterSpacing: 1.2,
     textTransform: 'uppercase',
   },
   pickerHint: {
-    color: '#6B6356',
-    fontSize: 11,
+    color: garageTag.labelInk,
+    fontSize: garageTag.type.hint,
     fontWeight: '600',
   },
   footerCol: {
     gap: 10,
+    marginTop: 12,
   },
   actions: {
     flexDirection: 'row',
@@ -915,9 +915,11 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     flexShrink: 0,
     width: 128,
+    minHeight: 52,
   },
   equip: {
     flex: 1,
+    minHeight: 52,
   },
   coinToast: {
     backgroundColor: '#F8E4D8',

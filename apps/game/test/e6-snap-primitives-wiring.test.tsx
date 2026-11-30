@@ -48,7 +48,7 @@ describe('E6 shared snap primitive wiring', () => {
   it('snap metrics module is the single documented A6 grid', () => {
     const src = read('src/garage-tag/snap/snapMetrics.ts');
     expect(src).toContain('tileWidth: 105');
-    expect(src).toContain('gap: 11');
+    expect(src).toContain('gap: 8');
     expect(src).toContain('cardHeight: 175');
     expect(src).toContain('cardWidth: 358');
   });

@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   labelDisabled: {
-    color: garageTag.steel,
+    color: garageTag.labelInk,
   },
   unsavedDot: {
     position: 'absolute',

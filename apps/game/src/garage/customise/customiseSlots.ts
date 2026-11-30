@@ -15,21 +15,22 @@ import { garageTag } from '../../garage-tag/tokens';
 import { PROOF_PAINTS, PROOF_SHAPES, PROOF_WEAPONS } from '../loadout/proofCatalogue';
 import { shapeThumbnailSource } from './shapeThumbnails';
 
+/** Max chips per card — every modifier shown; no `+n more` (1amjtrf0x3f). */
+const MAX_STAT_CHIPS = 4;
+
 function chipsFromPartial(
   partial: Partial<Record<CoreKey | SecKey, number>>,
   order: readonly (CoreKey | SecKey)[],
 ): {
   readonly statChips: readonly { id: CoreKey | SecKey; delta: number }[];
-  readonly statChipsMore: number;
   readonly noStatChange: boolean;
 } {
   const ranked = rankStatDeltas(partial, order);
   if (ranked.length === 0) {
-    return { statChips: [], statChipsMore: 0, noStatChange: true };
+    return { statChips: [], noStatChange: true };
   }
   return {
-    statChips: ranked.slice(0, 3),
-    statChipsMore: Math.max(0, ranked.length - 3),
+    statChips: ranked.slice(0, MAX_STAT_CHIPS),
     noStatChange: false,
   };
 }
@@ -62,7 +63,6 @@ export type PartPickerCardModel = {
   /** Signature tile art — only for A4 shape cards. */
   readonly shapeThumbnail?: ImageSourcePropType;
   readonly statChips?: readonly { id: CoreKey | SecKey; delta: number }[];
-  readonly statChipsMore?: number;
   readonly noStatChange?: boolean;
 };
 
@@ -145,20 +145,26 @@ export function pickerMetaLabel(_slot: CustomiseSlotId, ownedCount: number): str
   return `${ownedCount} owned · swipe for more →`;
 }
 
-/** Stage height target — UX-2 shortens to 188 so stats panel + taller cards fit. */
-export const CUSTOMISE_STAGE_HEIGHT = 188;
+/**
+ * Soft preferred stage height (~220). Stage flex-fills with no max so the
+ * sprite can grow; do not clamp `maxHeight` to this (1amjtrf0x3f).
+ */
+export const CUSTOMISE_STAGE_HEIGHT = 220;
 
 /** Floor so the robot stage stays visible on short phones. */
-export const CUSTOMISE_STAGE_MIN_HEIGHT = 160;
+export const CUSTOMISE_STAGE_MIN_HEIGHT = 200;
 
-/** UX-2 stats / core preview panel height. */
-export const CUSTOMISE_STATS_PANEL_HEIGHT = 86;
+/** Stats / core preview panel height (1amjtrf0x3f). */
+export const CUSTOMISE_STATS_PANEL_HEIGHT = 100;
 
 /** Horizontal picker card size — E6 / D7 snap carousel (pt). */
-export const PART_PICKER_CARD = { width: 105, height: 128 } as const;
+export const PART_PICKER_CARD = { width: 105, height: 178 } as const;
 
-/** Bot display width inside the shortened UX-2 stage. */
-export const CUSTOMISE_BOT_SIZE = 160;
+/**
+ * BotAssembler `size` so ~150 pt of art is visible (~68% of the box).
+ * Tune against a phone capture — not a hard layout constant for the stage.
+ */
+export const CUSTOMISE_BOT_SIZE = 240;
 
 /** Brief "Equipped" confirmation after a successful save (ms). */
 export const EQUIPPED_CONFIRM_MS = 1200;

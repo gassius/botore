@@ -72,13 +72,13 @@ const styles = StyleSheet.create({
   },
   label: {
     color: garageTag.graphite,
-    fontWeight: '700',
-    fontSize: 15,
+    fontWeight: '800',
+    fontSize: garageTag.type.button,
     letterSpacing: 0.8,
     textTransform: 'uppercase',
     textAlign: 'center',
   },
   labelDisabled: {
-    color: garageTag.steel,
+    color: garageTag.labelInk,
   },
 });

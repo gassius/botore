@@ -40,9 +40,8 @@ export type PartPickerCard = {
    * omit this and keep the selection check. Capture-only / future shop.
    */
   readonly priceNode?: React.ReactNode;
-  /** UX-2: up to 3 ranked chips; remaining as +n more. */
+  /** 1amjtrf0x3f: every modifier (max 4) — no `+n more`. */
   readonly statChips?: readonly PartPickerStatChip[];
-  readonly statChipsMore?: number;
   readonly noStatChange?: boolean;
 };
 
@@ -179,8 +178,9 @@ export function PartPickerStrip({
                 style={[styles.name, locked ? styles.nameLocked : null]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.75}
-                allowFontScaling={false}
+                minimumFontScale={0.85}
+                allowFontScaling
+                maxFontSizeMultiplier={1.2}
               >
                 {card.label}
               </Text>
@@ -188,7 +188,7 @@ export function PartPickerStrip({
                 <NoStatChangeLabel testID={`part-card-no-stat-${card.id}`} />
               ) : card.statChips && card.statChips.length > 0 ? (
                 <View style={styles.chipStack} testID={`part-card-chips-${card.id}`}>
-                  {card.statChips.slice(0, 3).map((chip) => (
+                  {card.statChips.map((chip) => (
                     <StatChip
                       key={chip.id}
                       id={chip.id}
@@ -197,11 +197,6 @@ export function PartPickerStrip({
                       testID={`part-card-chip-${card.id}-${chip.id}`}
                     />
                   ))}
-                  {typeof card.statChipsMore === 'number' && card.statChipsMore > 0 ? (
-                    <Text style={styles.moreChips} allowFontScaling={false}>
-                      +{card.statChipsMore} more
-                    </Text>
-                  ) : null}
                 </View>
               ) : null}
             </View>
@@ -252,14 +247,8 @@ const styles = StyleSheet.create({
   },
   chipStack: {
     width: '100%',
-    gap: 1,
+    gap: 2,
     alignItems: 'stretch',
-  },
-  moreChips: {
-    fontWeight: '700',
-    fontSize: 8,
-    lineHeight: 10,
-    color: garageTag.steel,
   },
   cardSelected: {
     backgroundColor: garageTag.mustard,
@@ -322,8 +311,8 @@ const styles = StyleSheet.create({
   },
   name: {
     width: '100%',
-    fontSize: 11,
-    lineHeight: 13,
+    fontSize: garageTag.type.cardName,
+    lineHeight: 18,
     fontWeight: '800',
     letterSpacing: 0.4,
     textTransform: 'uppercase',
@@ -331,7 +320,7 @@ const styles = StyleSheet.create({
     color: garageTag.graphite,
   },
   nameLocked: {
-    color: garageTag.steel,
+    color: garageTag.labelInk,
   },
   check: {
     position: 'absolute',
@@ -348,7 +337,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   soonText: {
-    fontSize: 8.5,
+    fontSize: garageTag.type.label,
     fontWeight: '800',
     letterSpacing: 0.8,
     textTransform: 'uppercase',
@@ -365,7 +354,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   patternText: {
-    fontSize: 8.5,
+    fontSize: garageTag.type.label,
     fontWeight: '800',
     letterSpacing: 0.8,
     textTransform: 'uppercase',
