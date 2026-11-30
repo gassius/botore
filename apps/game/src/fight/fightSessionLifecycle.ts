@@ -182,13 +182,24 @@ export function beginOrJoinFightRequest(deps: StartFightDeps): StartFightOutcome
   return { promise, intent, joinedExisting: false };
 }
 
-/** After a successful client apply, intent is reconciled and may be cleared. */
+/**
+ * After a client apply, intent is reconciled and may be cleared.
+ *
+ * Playable HTTP 200 clears the key (fight spent locally). An unplayable 200
+ * (`playbackReady: false`) must keep `prior` so Start/Retry is a same-key
+ * lookup — clearing here would mint a new Idempotency-Key on the next Start.
+ */
 export function intentAfterFightResult(input: {
   prior: FightIntent | null;
   resultOk: boolean;
   code: string | null;
+  /** When resultOk: clear only if Replay can play this payload. Default true. */
+  playbackReady?: boolean;
 }): FightIntent | null {
-  if (input.resultOk) return null; // reconciled
+  if (input.resultOk) {
+    if (input.playbackReady === false) return input.prior;
+    return null; // reconciled playable success
+  }
   if (input.code === 'allowance_exhausted') {
     // Exhaustion on a *new* attempt — drop intent so we don't loop forever.
     // Recovery of an already-committed key returns ok/repeated, not exhausted.

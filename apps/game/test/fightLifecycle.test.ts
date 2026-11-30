@@ -405,6 +405,38 @@ describe('allowance_exhausted without numeric counter (P2)', () => {
       prior,
     );
   });
+
+  it('clears intent on playable 200; keeps intent on unplayable 200 (PR #124 M1)', () => {
+    const prior = resolveFightIntent(null, 'opp-sir-bot');
+    expect(
+      intentAfterFightResult({ prior, resultOk: true, code: null, playbackReady: true }),
+    ).toBeNull();
+    expect(intentAfterFightResult({ prior, resultOk: true, code: null })).toBeNull();
+    const kept = intentAfterFightResult({
+      prior,
+      resultOk: true,
+      code: null,
+      playbackReady: false,
+    });
+    expect(kept).toEqual(prior);
+    // Next Start with retained intent must reuse the same key (no mint).
+    expect(resolveFightIntent(kept, 'opp-sir-bot').idempotencyKey).toBe(prior.idempotencyKey);
+    // Confirm exposes Retry via recoverable intent even when submit is success.
+    const controls = computeConfirmFightControls({
+      canProgress: true,
+      hasConfirmedLoadout: true,
+      submitting: false,
+      sessionPresent: true,
+      allowances: 1,
+      submitStatus: 'success',
+      submitCode: null,
+      pendingIntent: kept,
+      selectedOpponentId: 'opp-sir-bot',
+    });
+    expect(controls.recoverable).toBe(true);
+    expect(controls.showRetry).toBe(true);
+    expect(controls.startDisabled).toBe(false);
+  });
 });
 
 describe('server-derived allowance day (P2)', () => {
