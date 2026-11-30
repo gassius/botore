@@ -34,8 +34,8 @@ export const ReplaySlotScreen: React.FC<ReplaySlotScreenProps> = ({
     return (
       <View style={styles.root} testID="replay-slot-screen-blocked">
         <StatusErrorBanner
-          title="Server fight required"
-          detail="No sealed fight replay is available. Playable builds do not load sample fixtures."
+          title="Couldn't load fight"
+          detail="No fight replay is available. Start a fight from Confirm and try again."
           testID="replay-slot-misconfigured"
         />
       </View>

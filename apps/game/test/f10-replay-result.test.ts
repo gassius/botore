@@ -41,6 +41,7 @@ import {
 } from '../src/replay';
 import type { FightComputeResponse } from '@botore/contracts';
 import type { FightSuccess } from '../src/fight/request/types';
+import { loadDevCombatV2Parity18ConfirmedResult } from '../src/replay/loadDevReplay';
 
 describe('F10 canonical replay determinism', () => {
   it('same golden fixture yields identical fingerprint on repeat', () => {
@@ -77,7 +78,9 @@ describe('F10 stored builds drive assembler (not scene paintAlias)', () => {
 
   it('different saved paints produce different assembler loadouts', () => {
     const base = loadDevGoldenConfirmedResult(0);
-    const petrolAttacker = sealedBuildsForDevReplay(base.replay.fighters);
+    const petrolAttacker = sealedBuildsForDevReplay(
+      base.replay.fighters as Parameters<typeof sealedBuildsForDevReplay>[0],
+    );
     const oxideAttacker = {
       attacker: { ...petrolAttacker.attacker, paint: 'paint-crimson' as const },
       defender: { ...petrolAttacker.defender, paint: 'paint-cobalt' as const },
@@ -544,6 +547,124 @@ describe('confirmed result integrity + server mapping', () => {
       expect(ok.confirmed.builds.attacker.paint).not.toBe('paint-cobalt');
     }
     expect(isServerPlaybackReady(live)).toBe(true);
+  });
+
+  it('accepts sealed combat-v2 FightSuccess without DESIGN_CAPTURE / ALLOW_DEV_SCAFFOLD', () => {
+    const prevCapture = process.env.EXPO_PUBLIC_DESIGN_CAPTURE;
+    const prevScaffold = process.env.EXPO_PUBLIC_ALLOW_DEV_SCAFFOLD;
+    delete process.env.EXPO_PUBLIC_DESIGN_CAPTURE;
+    delete process.env.EXPO_PUBLIC_ALLOW_DEV_SCAFFOLD;
+    try {
+      const base = loadDevCombatV2Parity18ConfirmedResult();
+      expect(base.replay.rulesVersion).toBe('combat-v2');
+      const live: FightSuccess = {
+        battleId: base.battleId,
+        status: 'completed',
+        rulesVersion: 'combat-v2',
+        seed: base.replay.seed,
+        outcome: {
+          winner: base.replay.outcome.winner,
+          reason: base.replay.outcome.reason,
+        },
+        replay: base.replay,
+        replayChecksum: base.replay.checksum,
+        xpAwarded: 2,
+        allowancesRemaining: 2,
+        utcDay: '2026-11-30',
+        repeated: false,
+        persistence: 'persisted',
+        loadoutVersionIds: {
+          attacker: '22222222-2222-4222-8222-222222222222',
+          defender: '33333333-3333-4333-8333-333333333333',
+        },
+        atlasVersions: { attacker: 'v1', defender: 'v1' },
+        sealedBuilds: {
+          attacker: {
+            chassis: 'chassis-basic',
+            paint: 'paint-oxide',
+            weapon: 'weapon-sword',
+            loadoutVersionId: 'garage-attacker',
+            atlasVersion: 'v1',
+          },
+          defender: {
+            chassis: 'chassis-basic',
+            paint: 'paint-petrol',
+            weapon: 'weapon-axe',
+            loadoutVersionId: 'garage-defender',
+            atlasVersion: 'v1',
+          },
+        },
+        opponentId: 'opp-sir-bot',
+        idempotencyKey: 'idem-live-v2-c3',
+      };
+
+      expect(isServerPlaybackReady(live)).toBe(true);
+      const confirmed = confirmedResultFromFightSuccess(live);
+      expect(confirmed.rulesVersion).toBe('combat-v2');
+      expect(confirmed.replay.rulesVersion).toBe('combat-v2');
+      expect(confirmed.serverConfirmed).toBe(true);
+      expect(confirmed.xpAwarded).toBe(2);
+
+      const ok = resolveFirstRunConfirmedResult(live);
+      expect(ok.status).toBe('confirmed');
+      if (ok.status === 'confirmed') {
+        expect(ok.confirmed.replay.rulesVersion).toBe('combat-v2');
+      }
+    } finally {
+      if (prevCapture === undefined) delete process.env.EXPO_PUBLIC_DESIGN_CAPTURE;
+      else process.env.EXPO_PUBLIC_DESIGN_CAPTURE = prevCapture;
+      if (prevScaffold === undefined) delete process.env.EXPO_PUBLIC_ALLOW_DEV_SCAFFOLD;
+      else process.env.EXPO_PUBLIC_ALLOW_DEV_SCAFFOLD = prevScaffold;
+    }
+  });
+
+  it('blocked first-run copy stays human-readable (no protocol jargon)', () => {
+    const blocked = resolveFirstRunConfirmedResult(null);
+    expect(blocked.status).toBe('blocked');
+    if (blocked.status === 'blocked') {
+      expect(blocked.message).not.toMatch(/combat-v1|sealed|fixture|garage/i);
+    }
+
+    const scaffold: FightSuccess = {
+      battleId: 'dev-battle',
+      status: 'completed',
+      rulesVersion: 'combat-v1',
+      seed: '0'.repeat(64),
+      outcome: { winner: 'player-hero', reason: 'defeat' },
+      replay: { note: 'not a sealed replay' },
+      replayChecksum: 'dev-checksum',
+      xpAwarded: 0,
+      allowancesRemaining: 2,
+      utcDay: '2026-11-30',
+      repeated: false,
+      persistence: 'persisted',
+      loadoutVersionIds: { attacker: 'a', defender: 'b' },
+      atlasVersions: { attacker: 'v1', defender: 'v1' },
+      sealedBuilds: {
+        attacker: {
+          chassis: 'chassis-basic',
+          paint: 'paint-oxide',
+          weapon: 'weapon-axe',
+          loadoutVersionId: 'garage-attacker',
+          atlasVersion: 'v1',
+        },
+        defender: {
+          chassis: 'chassis-basic',
+          paint: 'paint-petrol',
+          weapon: 'weapon-sword',
+          loadoutVersionId: 'garage-defender',
+          atlasVersion: 'v1',
+        },
+      },
+      opponentId: 'opp',
+      idempotencyKey: 'idem-jargon',
+    };
+    const invalid = resolveFirstRunConfirmedResult(scaffold);
+    expect(invalid.status).toBe('blocked');
+    if (invalid.status === 'blocked') {
+      expect(invalid.message).not.toMatch(/combat-v1|sealed|fixture|garage/i);
+      expect(invalid.message).toMatch(/try again/i);
+    }
   });
 });
 

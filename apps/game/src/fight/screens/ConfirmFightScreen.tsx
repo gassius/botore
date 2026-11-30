@@ -426,8 +426,8 @@ export function ConfirmFightScreen(props: {
       if (fight && fight.opponentId === expectedOpponentId && !isServerPlaybackReady(fight)) {
         setPlaybackBlocked(
           fightKind === 'dev' || fightKind === 'unavailable'
-            ? 'Live combat-v1 is required for first-run Replay. Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY — DEV scaffold is not a sealed server fight.'
-            : 'Fight response was not a sealed combat-v1 replay with garage sealed builds. Replay stayed blocked so fixture robots and sample XP cannot appear.',
+            ? 'Cannot reach the fight server. Check your connection and try again.'
+            : 'The fight could not be started. Please try again.',
         );
       }
     });
@@ -658,7 +658,7 @@ export function ConfirmFightScreen(props: {
             {playbackBlocked ? (
               <View style={styles.bannerPad}>
                 <StatusErrorBanner
-                  title="Server fight required"
+                  title="Couldn't start fight"
                   detail={playbackBlocked}
                   testID="confirm-playback-blocked"
                 />
@@ -669,7 +669,7 @@ export function ConfirmFightScreen(props: {
               <View style={styles.bannerPad}>
                 <StatusErrorBanner
                   title="Backend required"
-                  detail="EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY must be set. DEV fight scaffolds are not used on playable builds."
+                  detail="Cannot reach the fight server. Check your connection and try again."
                   testID="confirm-misconfigured"
                 />
               </View>

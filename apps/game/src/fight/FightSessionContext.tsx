@@ -28,6 +28,7 @@ import { createFightRequestClient } from './request/createFightRequestClient';
 import type { FightRequestPort } from './request/FightRequestPort';
 import { resolveFightIntent, type FightIntent } from './request/idempotency';
 import type { FightSuccess } from './request/types';
+import { isServerPlaybackReady } from '../replay/serverPlayback';
 import {
   readReplayAttackerId,
   sealedBuildWithCharacterId,
@@ -407,13 +408,18 @@ export function FightSessionProvider(props: {
               },
             }
           : result.fight;
+      // Only treat a fight as spent/committed in local quota when it can drive
+      // first-run Replay. An unplayable 200 (e.g. historical v1-only client vs
+      // combat-v2) must not drop the on-screen fightsRemaining counter; Retry
+      // reuses the same idempotency key and will not spend another charge.
+      const playbackReady = isServerPlaybackReady(fightWithBuilds);
       setLastFight(fightWithBuilds);
       setSubmit({ status: 'success', fight: fightWithBuilds });
-      if (typeof fightWithBuilds.coinBalance === 'number') {
+      if (playbackReady && typeof fightWithBuilds.coinBalance === 'number') {
         setCoinBalance(fightWithBuilds.coinBalance);
       }
       const currentList = listRef.current;
-      if (currentList.status === 'ready') {
+      if (playbackReady && currentList.status === 'ready') {
         const remaining = fightWithBuilds.allowancesRemaining;
         setList({
           ...currentList,
