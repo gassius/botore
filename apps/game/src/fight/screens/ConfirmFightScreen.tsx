@@ -1,5 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { MotionPose } from '../../assembler';
 import { HEAVIEST_SHAPES, shapePartId } from '../../assembler/shapes';
@@ -35,7 +42,16 @@ import { isServerPlaybackReady } from '../../replay/serverPlayback';
 import { classifySessionFailure, sessionFailureCopy } from '../../session-failure';
 import { SessionFailureBanner } from '../../session-failure/SessionFailureBanner';
 import { useForcedSessionFailure } from '../../session-failure/useForcedSessionFailure';
-import { CONFIRM_FACE_OFF, confirmFaceOffKitTop, confirmFaceOffScale } from '../confirmFaceOff';
+import {
+  CONFIRM_FACE_OFF,
+  confirmFaceOffKitTop,
+  confirmFaceOffScale,
+  faceOffBandHeight,
+  faceOffGroundY,
+  faceOffLayout,
+  faceOffVsCenterY,
+} from '../confirmFaceOff';
+import { FACE_OFF_SECONDARY_INK } from '../../attributes/SecondaryComparePanel';
 import { computeConfirmFightControls, shouldAcceptFightNavigation } from '../fightSessionLifecycle';
 import { useFightSession } from '../FightSessionContext';
 import { FightsRemainingPanel } from '../quota/FightsRemainingPanel';
@@ -109,11 +125,13 @@ function captureHeaviestShapes(): {
   };
 }
 
-/** Confirm Fight face-off — starts combat-v1. */
+/** Confirm Fight face-off (Tale of the Tape). */
 export function ConfirmFightScreen(props: {
   onBack: () => void;
   onFightStarted: () => void;
 }): React.ReactElement {
+  const { width: windowWidth } = useWindowDimensions();
+  const faceOff = useMemo(() => faceOffLayout(windowWidth), [windowWidth]);
   const { loadout, session, canProgress, signOut, getFighterAttributes } = useGarageSession();
   const [youAttrs, setYouAttrs] = useState<FighterAttrSnap | null>(null);
   const [themAttrs, setThemAttrs] = useState<FighterAttrSnap | null>(null);
@@ -405,6 +423,23 @@ export function ConfirmFightScreen(props: {
       ? playerFacingDisplayName(selected.botoreName)
       : null;
 
+  const hasMidBanner = Boolean(
+    (recoverable && (allowances === null || allowances < 1)) ||
+    failureKind ||
+    otherError ||
+    (eligMessage && !allowanceError && !noAllowance) ||
+    playbackBlocked ||
+    fightKind === 'unavailable' ||
+    candidatesKind === 'unavailable' ||
+    !confirmed ||
+    !canProgress,
+  );
+  const bandHeight = faceOffBandHeight(hasMidBanner);
+  const groundY = faceOffGroundY(bandHeight);
+  const vsCenterY = faceOffVsCenterY(bandHeight);
+  const kitTop = confirmFaceOffKitTop(bandHeight);
+  const fontCap = CONFIRM_FACE_OFF.maxFontSizeMultiplier;
+
   const runStart = () => {
     clearSubmitError();
     setPlaybackBlocked(null);
@@ -426,8 +461,8 @@ export function ConfirmFightScreen(props: {
       if (fight && fight.opponentId === expectedOpponentId && !isServerPlaybackReady(fight)) {
         setPlaybackBlocked(
           fightKind === 'dev' || fightKind === 'unavailable'
-            ? 'Live combat-v1 is required for first-run Replay. Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY — DEV scaffold is not a sealed server fight.'
-            : 'Fight response was not a sealed combat-v1 replay with garage sealed builds. Replay stayed blocked so fixture robots and sample XP cannot appear.',
+            ? 'Cannot reach the fight server. Check your connection and try again.'
+            : 'The fight could not be started. Please try again.',
         );
       }
     });
@@ -454,10 +489,10 @@ export function ConfirmFightScreen(props: {
       testID="slot-confirm"
     >
       <View style={styles.column}>
-        <View style={styles.faceOffBand} testID="confirm-fighters">
+        <View style={[styles.faceOffBand, { height: bandHeight }]} testID="confirm-fighters">
           <View style={styles.wall} />
           <View style={styles.floor} />
-          <View style={styles.groundLine} />
+          <View style={[styles.groundLine, { top: groundY }]} />
           <GlyphButton
             source={uiKitAssets.glyphBack}
             accessibilityLabel="Back"
@@ -465,7 +500,12 @@ export function ConfirmFightScreen(props: {
             style={styles.backFab}
             testID="confirm-back-fab"
           />
-          <Text style={styles.vs} allowFontScaling accessibilityRole="text">
+          <Text
+            style={[styles.vs, { top: vsCenterY - CONFIRM_FACE_OFF.vsFontSize / 2 }]}
+            allowFontScaling
+            maxFontSizeMultiplier={fontCap}
+            accessibilityRole="text"
+          >
             VS
           </Text>
           {confirmed && canProgress ? (
@@ -474,7 +514,12 @@ export function ConfirmFightScreen(props: {
                 style={[
                   styles.botMount,
                   styles.botNear,
-                  { left: CONFIRM_FACE_OFF.leftCenterX - CONFIRM_FACE_OFF.bodySize / 2 },
+                  {
+                    top: kitTop,
+                    left: faceOff.leftCanvasX,
+                    width: faceOff.kitSize,
+                    height: faceOff.kitSize,
+                  },
                 ]}
                 testID="confirm-fighter-you"
               >
@@ -492,7 +537,7 @@ export function ConfirmFightScreen(props: {
                   facing="right"
                   paintId={confirmed.paint}
                   weaponId={nearWeaponId}
-                  size={CONFIRM_FACE_OFF.bodySize}
+                  size={faceOff.kitSize}
                   reducedMotion
                   motionPose={nearPose}
                   {...(clipStill?.poseOverride ? { poseOverride: clipStill.poseOverride } : {})}
@@ -505,7 +550,12 @@ export function ConfirmFightScreen(props: {
                 style={[
                   styles.botMount,
                   styles.botFar,
-                  { left: CONFIRM_FACE_OFF.rightCenterX - CONFIRM_FACE_OFF.bodySize / 2 },
+                  {
+                    top: kitTop,
+                    left: faceOff.rightCanvasX,
+                    width: faceOff.kitSize,
+                    height: faceOff.kitSize,
+                  },
                 ]}
                 testID="confirm-fighter-opponent"
               >
@@ -523,7 +573,7 @@ export function ConfirmFightScreen(props: {
                   facing="left"
                   paintId={opponentPresentation?.paintId ?? selected.loadout.paint}
                   weaponId={opponentPresentation?.weaponId ?? selected.loadout.weapon}
-                  size={CONFIRM_FACE_OFF.bodySize}
+                  size={faceOff.kitSize}
                   reducedMotion
                   motionPose={farPose}
                   label={opponentName}
@@ -537,84 +587,95 @@ export function ConfirmFightScreen(props: {
         <View style={styles.bandRule} />
 
         {/*
-          UX-1 / AD 6100449227: six secondaries + CORE + fights + START must fit
-          at 390×844 with no scroll. Keep nameplates/tape/attrs/CORE flex-shrink 0
-          above the footer; banners may scroll in leftover space only.
+          B1 / sign-off: mid is bounded (flex 1). Stats + banners scroll here;
+          band shrinks to 220 when banners are present; CORE + footer stay pinned.
         */}
         <View style={styles.midColumn} testID="confirm-mid-scroll">
-          {!confirmed || !canProgress ? (
-            <View style={styles.bannerPad}>
-              <StatusErrorBanner
-                title="Equipped loadout unavailable"
-                detail={
-                  loadout.lastError ??
-                  'Server-confirmed loadout is required before starting a fight (F8 hydration).'
-                }
-                testID="confirm-hydration-blocked"
-              />
-            </View>
-          ) : (
-            <View style={styles.belowBand} testID="confirm-tott">
-              <View style={styles.namePlates} testID="confirm-nameplates">
-                <Nameplate
-                  name={playerName}
-                  {...(playerBotoreName ? { subtitle: playerBotoreName } : {})}
-                  oxideRim
-                  style={styles.plate}
-                  testID="confirm-nameplate-you"
-                />
-                <Nameplate
-                  name={opponentName}
-                  {...(opponentBotoreName ? { subtitle: opponentBotoreName } : {})}
-                  style={styles.plate}
-                  testID="confirm-nameplate-opponent"
-                />
-              </View>
-
-              <View style={styles.tape} testID="confirm-tape">
-                <View style={styles.tapeHeader}>
-                  <Text style={styles.tapeHeadYou} allowFontScaling numberOfLines={1}>
-                    You
-                  </Text>
-                  <Text style={styles.tapeHeadLabel} allowFontScaling>
-                    {' '}
-                  </Text>
-                  <Text style={styles.tapeHeadThem} allowFontScaling numberOfLines={1}>
-                    Them
-                  </Text>
-                </View>
-                {tapeRows.map((row) => (
-                  <View key={row.label} style={styles.tapeRow} testID={`confirm-tape-${row.label}`}>
-                    <Text style={styles.tapeYou} allowFontScaling numberOfLines={1}>
-                      {row.you}
-                    </Text>
-                    <Text style={styles.tapeLabel} allowFontScaling numberOfLines={1}>
-                      {row.label}
-                    </Text>
-                    <Text style={styles.tapeThem} allowFontScaling numberOfLines={1}>
-                      {row.them}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-
-              {youAttrs &&
-              themAttrs &&
-              youAttrs.fightRulesVersion === 'combat-v2' &&
-              themAttrs.fightRulesVersion === 'combat-v2' ? (
-                <View style={styles.attrBlock} testID="confirm-attr-block">
-                  <SecondaryComparePanel you={youAttrs.sec} them={themAttrs.sec} />
-                </View>
-              ) : null}
-            </View>
-          )}
-
           <ScrollView
-            style={styles.bannerScroll}
-            contentContainerStyle={styles.bannerScrollContent}
+            style={styles.midScroll}
+            contentContainerStyle={styles.midScrollContent}
             keyboardShouldPersistTaps="handled"
             nestedScrollEnabled
           >
+            {!confirmed || !canProgress ? (
+              <View style={styles.bannerPad}>
+                <StatusErrorBanner
+                  title="Equipped loadout unavailable"
+                  detail={
+                    loadout.lastError ??
+                    'Server-confirmed loadout is required before starting a fight (F8 hydration).'
+                  }
+                  testID="confirm-hydration-blocked"
+                />
+              </View>
+            ) : (
+              <View style={styles.belowBand} testID="confirm-tott">
+                <View style={styles.namePlates} testID="confirm-nameplates">
+                  <Nameplate
+                    name={playerName}
+                    {...(playerBotoreName ? { subtitle: playerBotoreName } : {})}
+                    oxideRim
+                    density="faceOff"
+                    style={[styles.plate, { width: CONFIRM_FACE_OFF.plateWidth }]}
+                    testID="confirm-nameplate-you"
+                  />
+                  <Nameplate
+                    name={opponentName}
+                    {...(opponentBotoreName ? { subtitle: opponentBotoreName } : {})}
+                    density="faceOff"
+                    style={[styles.plate, { width: CONFIRM_FACE_OFF.plateWidth }]}
+                    testID="confirm-nameplate-opponent"
+                  />
+                </View>
+
+                <View style={styles.statsCard} testID="confirm-tape">
+                  {tapeRows.map((row) => (
+                    <View
+                      key={row.label}
+                      style={styles.tapeRow}
+                      testID={`confirm-tape-${row.label}`}
+                    >
+                      <Text
+                        style={styles.tapeYou}
+                        allowFontScaling
+                        maxFontSizeMultiplier={fontCap}
+                        numberOfLines={1}
+                      >
+                        {row.you}
+                      </Text>
+                      <Text
+                        style={styles.tapeLabel}
+                        allowFontScaling
+                        maxFontSizeMultiplier={fontCap}
+                        numberOfLines={1}
+                      >
+                        {row.label}
+                      </Text>
+                      <Text
+                        style={styles.tapeThem}
+                        allowFontScaling
+                        maxFontSizeMultiplier={fontCap}
+                        numberOfLines={1}
+                      >
+                        {row.them}
+                      </Text>
+                    </View>
+                  ))}
+                  {youAttrs &&
+                  themAttrs &&
+                  youAttrs.fightRulesVersion === 'combat-v2' &&
+                  themAttrs.fightRulesVersion === 'combat-v2' ? (
+                    <>
+                      <View style={styles.cardDivider} />
+                      <View style={styles.attrBlock} testID="confirm-attr-block">
+                        <SecondaryComparePanel you={youAttrs.sec} them={themAttrs.sec} />
+                      </View>
+                    </>
+                  ) : null}
+                </View>
+              </View>
+            )}
+
             {recoverable && (allowances === null || allowances < 1) ? (
               <View style={styles.bannerPad}>
                 <StatusErrorBanner
@@ -658,7 +719,7 @@ export function ConfirmFightScreen(props: {
             {playbackBlocked ? (
               <View style={styles.bannerPad}>
                 <StatusErrorBanner
-                  title="Server fight required"
+                  title="Couldn't start fight"
                   detail={playbackBlocked}
                   testID="confirm-playback-blocked"
                 />
@@ -669,7 +730,7 @@ export function ConfirmFightScreen(props: {
               <View style={styles.bannerPad}>
                 <StatusErrorBanner
                   title="Backend required"
-                  detail="EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY must be set. DEV fight scaffolds are not used on playable builds."
+                  detail="Cannot reach the fight server. Check your connection and try again."
                   testID="confirm-misconfigured"
                 />
               </View>
@@ -690,6 +751,7 @@ export function ConfirmFightScreen(props: {
               themHp={themAttrs.hp}
               youEnergy={youAttrs.energy}
               themEnergy={themAttrs.energy}
+              density="faceOff"
               initiallyOpen={
                 isDesignCaptureEnabled() && peekCaptureIntent().homeScenario === 'core-open'
               }
@@ -701,26 +763,38 @@ export function ConfirmFightScreen(props: {
           {eligLoading ? (
             <View style={styles.eligRow}>
               <ActivityIndicator color={garageTag.mustard} />
-              <Text style={styles.eligText}>Checking eligibility…</Text>
+              <Text style={styles.eligText} allowFontScaling maxFontSizeMultiplier={fontCap}>
+                Checking eligibility…
+              </Text>
             </View>
           ) : confirmQuota ? (
             <FightsRemainingPanel
               quota={confirmQuota}
-              compact
+              density="faceOff"
               testID="confirm-fights-remaining"
               onRefillDue={() => {
                 void refreshCandidates();
               }}
             />
           ) : (
-            <Text style={styles.eligText} allowFontScaling testID="confirm-cost">
+            <Text
+              style={styles.eligText}
+              allowFontScaling
+              maxFontSizeMultiplier={fontCap}
+              testID="confirm-cost"
+            >
               Fights remaining: waiting for server…
               {candidatesKind === 'dev' ? ' · DEV' : ''}
             </Text>
           )}
           {/* B3: exhausted copy stays above START FIGHT — never over the tape table. */}
           {noAllowance || allowanceError ? (
-            <Text style={styles.zeroFightsHint} testID="confirm-no-allowance" allowFontScaling>
+            <Text
+              style={styles.zeroFightsHint}
+              testID="confirm-no-allowance"
+              allowFontScaling
+              maxFontSizeMultiplier={fontCap}
+            >
               No fights remaining
             </Text>
           ) : null}
@@ -732,6 +806,9 @@ export function ConfirmFightScreen(props: {
               runStart();
             }}
             onDisabledPress={() => uiAudio.playCue('uiError')}
+            labelFontSize={CONFIRM_FACE_OFF.startFightFontSize}
+            maxFontSizeMultiplier={fontCap}
+            style={styles.startFight}
             testID="confirm-start"
           />
           {showRetry || failureKind ? (
@@ -747,6 +824,7 @@ export function ConfirmFightScreen(props: {
                 runStart();
               }}
               onDisabledPress={() => uiAudio.playCue('uiError')}
+              maxFontSizeMultiplier={fontCap}
               testID="confirm-retry"
             />
           ) : null}
@@ -766,9 +844,11 @@ const styles = StyleSheet.create({
   },
   faceOffBand: {
     width: '100%',
-    height: CONFIRM_FACE_OFF.bandHeight,
-    overflow: 'visible',
+    // Height set inline from faceOffBandHeight (247 → 220 with banners).
+    // Clip kit bleed at the band / gutter; VS stays inside the centred gutter.
+    overflow: 'hidden',
     backgroundColor: '#3F463C',
+    flexShrink: 0,
   },
   wall: {
     ...StyleSheet.absoluteFillObject,
@@ -787,7 +867,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    top: CONFIRM_FACE_OFF.groundY,
+    // top set inline from faceOffGroundY
     height: 2,
     backgroundColor: '#9C8660',
   },
@@ -803,27 +883,24 @@ const styles = StyleSheet.create({
   },
   vs: {
     position: 'absolute',
-    top: CONFIRM_FACE_OFF.vsCenterY - 28,
+    // top set inline from faceOffVsCenterY
     left: 0,
     right: 0,
     textAlign: 'center',
     fontWeight: '900',
-    fontSize: 46,
+    fontSize: CONFIRM_FACE_OFF.vsFontSize,
     fontStyle: 'italic',
-    letterSpacing: 2,
+    letterSpacing: 1,
     color: garageTag.mustard,
     zIndex: 15,
     textShadowColor: garageTag.graphite,
-    textShadowOffset: { width: 3, height: 3 },
+    textShadowOffset: { width: 2, height: 2 },
     textShadowRadius: 0,
   },
   botMount: {
     position: 'absolute',
-    // Plant kit ground_y on the shared ground line (not canvas bottom — that
-    // leaves ~145 rig px / ~50+ pt of empty padding under the soles).
-    top: confirmFaceOffKitTop(),
-    width: CONFIRM_FACE_OFF.bodySize,
-    height: CONFIRM_FACE_OFF.bodySize,
+    // top / size set inline from live band + faceOffLayout
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'flex-start',
   },
@@ -835,9 +912,8 @@ const styles = StyleSheet.create({
   },
   contactShadow: {
     position: 'absolute',
-    // Under the soles: kitGroundY from canvas top, slightly below the line.
     top: CONFIRM_FACE_OFF.kitGroundY * confirmFaceOffScale() - 4,
-    width: CONFIRM_FACE_OFF.bodySize * 0.55,
+    width: CONFIRM_FACE_OFF.kitSize * 0.55,
     height: 14,
     borderRadius: 999,
     backgroundColor: 'rgba(26, 30, 34, 0.28)',
@@ -845,29 +921,30 @@ const styles = StyleSheet.create({
   },
   zeroFightsHint: {
     marginHorizontal: 12,
-    marginTop: 4,
+    marginTop: 0,
     textAlign: 'center',
     fontWeight: '800',
-    fontSize: 12,
+    fontSize: 13,
     letterSpacing: 0.4,
-    color: garageTag.steel,
+    color: FACE_OFF_SECONDARY_INK,
   },
   bandRule: {
     height: 4,
     width: '100%',
     backgroundColor: garageTag.graphite,
+    flexShrink: 0,
   },
   midColumn: {
     flex: 1,
     minHeight: 0,
   },
-  bannerScroll: {
-    flexGrow: 0,
-    flexShrink: 1,
+  midScroll: {
+    flex: 1,
   },
-  bannerScrollContent: {
-    gap: 6,
-    paddingBottom: 2,
+  midScrollContent: {
+    gap: CONFIRM_FACE_OFF.blockGap,
+    paddingBottom: CONFIRM_FACE_OFF.blockGap,
+    flexGrow: 1,
   },
   bannerPad: {
     marginHorizontal: 12,
@@ -875,9 +952,8 @@ const styles = StyleSheet.create({
   belowBand: {
     width: '100%',
     paddingHorizontal: 12,
-    paddingTop: 4,
-    gap: 4,
-    flexShrink: 0,
+    paddingTop: CONFIRM_FACE_OFF.blockGap,
+    gap: CONFIRM_FACE_OFF.blockGap,
   },
   namePlates: {
     flexDirection: 'row',
@@ -885,95 +961,77 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   plate: {
-    width: CONFIRM_FACE_OFF.plateWidth,
-    minHeight: 40,
+    minHeight: CONFIRM_FACE_OFF.plateHeight,
     alignSelf: 'flex-start',
   },
-  tape: {
+  statsCard: {
     width: '100%',
     borderWidth: garageTag.outline,
     borderColor: garageTag.graphite,
     borderRadius: garageTag.cutCorner,
     backgroundColor: garageTag.white,
-    paddingVertical: 3,
+    paddingVertical: CONFIRM_FACE_OFF.cardPaddingV,
     paddingHorizontal: 8,
     gap: 0,
   },
-  tapeHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 0,
-  },
-  tapeHeadYou: {
-    flex: 1,
-    textAlign: 'left',
-    fontWeight: '800',
-    fontSize: 10,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: garageTag.steel,
-  },
-  tapeHeadLabel: {
-    width: 88,
-  },
-  tapeHeadThem: {
-    flex: 1,
-    textAlign: 'right',
-    fontWeight: '800',
-    fontSize: 10,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: garageTag.steel,
+  cardDivider: {
+    height: CONFIRM_FACE_OFF.cardDivider,
+    width: '100%',
   },
   tapeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 17,
-    height: 17,
+    minHeight: 26,
+    height: 26,
   },
   tapeYou: {
     flex: 1,
     textAlign: 'left',
     fontWeight: '700',
-    fontSize: 12,
+    fontSize: 15,
     fontVariant: ['tabular-nums'],
     color: garageTag.graphite,
   },
   tapeLabel: {
-    width: 88,
+    width: 96,
     textAlign: 'center',
-    fontWeight: '700',
-    fontSize: 8,
-    letterSpacing: 0.5,
+    fontWeight: '800',
+    fontSize: 13,
+    letterSpacing: 0.4,
     textTransform: 'uppercase',
-    color: garageTag.steel,
+    color: FACE_OFF_SECONDARY_INK,
   },
   tapeThem: {
     flex: 1,
     textAlign: 'right',
     fontWeight: '700',
-    fontSize: 12,
+    fontSize: 15,
     fontVariant: ['tabular-nums'],
     color: garageTag.graphite,
   },
   attrBlock: {
     width: '100%',
     gap: 0,
-    marginTop: 2,
     flexShrink: 0,
   },
   corePinned: {
     width: '100%',
     paddingHorizontal: 12,
-    paddingTop: 2,
-    paddingBottom: 2,
+    paddingTop: CONFIRM_FACE_OFF.blockGap,
+    paddingBottom: 0,
     flexShrink: 0,
   },
   footer: {
     paddingHorizontal: 12,
-    paddingTop: 2,
-    paddingBottom: 2,
-    gap: 4,
+    paddingTop: CONFIRM_FACE_OFF.blockGap,
+    paddingBottom: CONFIRM_FACE_OFF.footerInsetGap,
+    gap: CONFIRM_FACE_OFF.blockGap,
+    flexShrink: 0,
+  },
+  startFight: {
+    minHeight: CONFIRM_FACE_OFF.startFightHeight,
+    height: CONFIRM_FACE_OFF.startFightHeight,
+    paddingVertical: 0,
   },
   eligText: {
     textAlign: 'center',

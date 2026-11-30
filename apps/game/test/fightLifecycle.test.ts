@@ -20,7 +20,11 @@ import { createFightIdempotencyKey, resolveFightIntent } from '../src/fight/requ
 import type { FightSuccess } from '../src/fight/request/types';
 import type { OpponentCandidate } from '../src/fight/candidates/types';
 import { DEFAULT_CONFIRMED_LOADOUT } from '../src/garage/loadout/proofCatalogue';
-import { loadDevGoldenConfirmedResult } from '../src/replay/loadDevReplay';
+import { isServerPlaybackReady } from '../src/replay/serverPlayback';
+import {
+  loadDevCombatV2Parity18ConfirmedResult,
+  loadDevGoldenConfirmedResult,
+} from '../src/replay/loadDevReplay';
 
 const sir: OpponentCandidate = {
   characterId: 'opp-sir-bot',
@@ -214,7 +218,7 @@ describe('foreign in-flight must not be joined (P1)', () => {
       }),
     ).toBe(false);
 
-    // DEV scaffold is never first-run playback-ready (no sealed combat-v1 replay).
+    // DEV scaffold is never first-run playback-ready (no sealed server replay).
     expect(
       shouldAcceptFightNavigation({
         fight: fightA,
@@ -278,6 +282,71 @@ describe('foreign in-flight must not be joined (P1)', () => {
         activeNavigationGeneration: 3,
       }),
     ).toBe(true);
+  });
+
+  it('accepts navigation for sealed combat-v2 FightSuccess without capture/scaffold flags', () => {
+    const prevCapture = process.env.EXPO_PUBLIC_DESIGN_CAPTURE;
+    const prevScaffold = process.env.EXPO_PUBLIC_ALLOW_DEV_SCAFFOLD;
+    delete process.env.EXPO_PUBLIC_DESIGN_CAPTURE;
+    delete process.env.EXPO_PUBLIC_ALLOW_DEV_SCAFFOLD;
+    try {
+      const base = loadDevCombatV2Parity18ConfirmedResult();
+      const live: FightSuccess = {
+        battleId: base.battleId,
+        status: 'completed',
+        rulesVersion: 'combat-v2',
+        seed: base.replay.seed,
+        outcome: {
+          winner: base.replay.outcome.winner,
+          reason: base.replay.outcome.reason,
+        },
+        replay: base.replay,
+        replayChecksum: base.replay.checksum,
+        xpAwarded: 2,
+        allowancesRemaining: 2,
+        utcDay: '2026-11-30',
+        repeated: false,
+        persistence: 'persisted',
+        loadoutVersionIds: {
+          attacker: '22222222-2222-4222-8222-222222222222',
+          defender: '33333333-3333-4333-8333-333333333333',
+        },
+        atlasVersions: { attacker: 'v1', defender: 'v1' },
+        sealedBuilds: {
+          attacker: {
+            chassis: 'chassis-basic',
+            paint: 'paint-oxide',
+            weapon: 'weapon-sword',
+            loadoutVersionId: 'garage-attacker',
+            atlasVersion: 'v1',
+          },
+          defender: {
+            chassis: 'chassis-basic',
+            paint: 'paint-petrol',
+            weapon: 'weapon-axe',
+            loadoutVersionId: 'garage-defender',
+            atlasVersion: 'v1',
+          },
+        },
+        opponentId: 'opp-sir-bot',
+        idempotencyKey: 'idem-live-v2-accept',
+      };
+
+      expect(isServerPlaybackReady(live)).toBe(true);
+      expect(
+        shouldAcceptFightNavigation({
+          fight: live,
+          expectedOpponentId: 'opp-sir-bot',
+          navigationGeneration: 1,
+          activeNavigationGeneration: 1,
+        }),
+      ).toBe(true);
+    } finally {
+      if (prevCapture === undefined) delete process.env.EXPO_PUBLIC_DESIGN_CAPTURE;
+      else process.env.EXPO_PUBLIC_DESIGN_CAPTURE = prevCapture;
+      if (prevScaffold === undefined) delete process.env.EXPO_PUBLIC_ALLOW_DEV_SCAFFOLD;
+      else process.env.EXPO_PUBLIC_ALLOW_DEV_SCAFFOLD = prevScaffold;
+    }
   });
 });
 

@@ -1,81 +1,153 @@
 /**
- * D11 Confirm Fight face-off metrics (390×844 reference).
+ * Confirm Fight face-off metrics — UI/UX sign-off 30 Nov 2026 (1amjtrf0x3g).
  *
- * Kit `size` is the 640×640 canvas width — NOT visible head-to-feet. Idle body
- * spans roughly kitIdleHeadTop→kitGroundY in rig px; scale so that span reads
- * as `bodyHeight` on screen, and plant soles on `groundY` (A6 SCREENS-SPEC).
+ * Layout derives X from window width and mirrors about W/2 so 390 and 411
+ * phones keep a fixed 76 pt VS gutter. Kit `size` is the 640×640 canvas width.
  *
- * Kit numbers match workshop-frame-v003.3 manifest (`canvas`, `ground_y`) —
- * kept as literals so this module stays free of the assembler / RN graph.
- *
- * Design B1 (397f932 re-review): opaque head→sole on stills read short of the
- * sprite-box estimate (~214 / ~236 pt). Bump kit scale ×1.12 and lower the
- * ground line to ~385 so stock ≈260 and heaviest ≥240 with soles still planted.
+ * Kit numbers match workshop-frame-v003.3 (`canvas`, `ground_y`) — literals so
+ * this module stays free of the assembler / RN graph.
  */
+
 /** Workshop Frame kit-v003.3 rig canvas width. */
 const KIT_CANVAS = 640;
 /** Workshop Frame kit-v003.3 `ground_y` (sole line in rig px). */
 const KIT_GROUND_Y = 495;
-/** Idle head sprite top in rig px (assembleBot idle; weapons may extend higher). */
+/** Idle head sprite top in rig px (assembleBot idle). */
 const KIT_IDLE_HEAD_TOP = 38;
-/** Target visible head→sole height (pt) before still-calibration bump. */
-const BODY_HEIGHT = 140;
-/**
- * Design-sheet calibration vs 397f932 Android stills (opaque bounds shorter
- * than sprite-box). 1.12× → stock ≈260, heaviest ≥240.
- */
-const VISIBLE_SCALE_BUMP = 1.12;
-const BODY_PX = KIT_GROUND_Y - KIT_IDLE_HEAD_TOP;
-/** BotAssembler `size` so calibrated visible body meets BODY_HEIGHT. */
-const KIT_SIZE = Math.round(((KIT_CANVAS * BODY_HEIGHT) / BODY_PX) * VISIBLE_SCALE_BUMP);
+
+/** Reference frame width from the sign-off (logical pt). */
+export const FACE_OFF_REF_WIDTH = 390;
 
 export const CONFIRM_FACE_OFF = {
+  /** Full-width band under the status bar (pt). Sign-off: y 24–271 → 247. */
+  bandHeight: 247,
   /**
-   * Full-width band under the status bar (pt).
-   * UX-1: 232 art + 4 ink rule = 236 so six secondaries + CORE + fights + start
-   * fit without scrolling (was D11 410).
+   * Band floor when mid-column banners need space (sign-off: shrink toward 220
+   * before scrolling the stats card).
    */
-  bandHeight: 232,
-  /** Visible head-to-feet target (pt). */
-  bodyHeight: BODY_HEIGHT,
-  /** Minimum accepted visible body height for design review. */
-  bodySizeMin: 120,
-  /** BotAssembler `size` (kit canvas width in pt). Derived so visible body ≈ bodyHeight. */
-  bodySize: KIT_SIZE,
-  /** Kit rig canvas width (px) — same as BotAssembler size units. */
+  bandHeightMin: 220,
+  /** Minimum accepted opaque head→sole height (pt). */
+  bodyHeightMin: 140,
+  /** Target opaque body height range mid (pt). */
+  bodyHeight: 142,
+  /** BotAssembler `size` — kit canvas width in pt (sign-off K = 212). */
+  bodySize: 212,
+  /** Alias for bodySize (kit canvas on screen). */
+  kitSize: 212,
   kitCanvas: KIT_CANVAS,
-  /** Sole / ground_y in kit rig px. */
   kitGroundY: KIT_GROUND_Y,
-  /** Idle head-top in kit rig px used for bodyHeight→kitSize. */
   kitIdleHeadTop: KIT_IDLE_HEAD_TOP,
-  /** Still-calibration bump applied to kit size (design B1). */
-  visibleScaleBump: VISIBLE_SCALE_BUMP,
-  /** Body centre x on a 390-wide band (player left, opponent right). */
-  leftCenterX: 98,
-  rightCenterX: 292,
+  /** Fixed VS gutter width (pt), centred on W/2. */
+  vsGutter: 76,
+  /** VS mark type size (pt). */
+  vsFontSize: 30,
+  /** Max VS glyph box (pt); ≥16 pt clear each side inside the gutter. */
+  vsGlyphBoxMax: 44,
   /**
-   * Shared ground line y within the band (feet + contact shadows).
-   * Scaled for the 236 pt UX-1 band (was ~385 in the 410 pt D11 band).
+   * Shared ground line y within the full band (feet + contact shadows).
+   * Sign-off: ground at band y 229.
    */
-  groundY: 210,
-  /** VS badge vertical centre within the band. */
-  vsCenterY: 100,
-  /** Name plate width — fits a 16-character bot name without clipping. */
-  plateWidth: 178,
-  plateHeight: 52,
+  groundY: 229,
+  /** VS badge vertical centre within the full band (sign-off: 120). */
+  vsCenterY: 120,
+  /** Name plate size (sign-off 175×48). */
+  plateWidth: 175,
+  plateHeight: 48,
+  /** Plate name / subtitle sizes (pt). */
+  plateNameSize: 17,
+  plateSubtitleSize: 13,
+  /** Vertical rhythm between blocks (pt). */
+  blockGap: 8,
+  /** Stats card vertical padding (pt). */
+  cardPaddingV: 8,
+  /** Divider between tape rows and secondaries (pt). */
+  cardDivider: 9,
+  /** CORE strip height (pt). */
+  coreHeight: 48,
+  /** Fights-remaining panel height (pt). */
+  fightsHeight: 60,
+  /** START FIGHT control height (pt). */
+  startFightHeight: 56,
+  /** START FIGHT label size (pt). */
+  startFightFontSize: 18,
+  /** Gap above the safe-area bottom inset under START FIGHT (pt). */
+  footerInsetGap: 12,
+  /** Font-scale contract for face-off type. */
+  maxFontSizeMultiplier: 1.2,
+  /**
+   * @deprecated Prefer faceOffLayout(width). Kept for tests that assert the
+   * 390 reference centres (gutter 76 → left 119, right 271).
+   */
+  leftCenterX: FACE_OFF_REF_WIDTH / 2 - 76 / 2 - 212 / 2,
+  rightCenterX: FACE_OFF_REF_WIDTH / 2 + 76 / 2 + 212 / 2,
 } as const;
+
+export type FaceOffLayout = {
+  readonly width: number;
+  readonly kitSize: number;
+  readonly gutterLeft: number;
+  readonly gutterRight: number;
+  readonly leftCanvasX: number;
+  readonly rightCanvasX: number;
+  readonly leftCenterX: number;
+  readonly rightCenterX: number;
+  readonly plateLeftX: number;
+  readonly plateRightX: number;
+};
+
+/**
+ * Mirror layout about W/2. Sprites never enter the VS gutter; each kit canvas
+ * parks its inner edge on the gutter edge (A1–A3).
+ */
+export function faceOffLayout(width: number): FaceOffLayout {
+  const w = Math.max(width, 1);
+  const K = CONFIRM_FACE_OFF.kitSize;
+  const gutter = CONFIRM_FACE_OFF.vsGutter;
+  const mid = w / 2;
+  const gutterLeft = mid - gutter / 2;
+  const gutterRight = mid + gutter / 2;
+  const leftCanvasX = gutterLeft - K;
+  const rightCanvasX = gutterRight;
+  return {
+    width: w,
+    kitSize: K,
+    gutterLeft,
+    gutterRight,
+    leftCanvasX,
+    rightCanvasX,
+    leftCenterX: leftCanvasX + K / 2,
+    rightCenterX: rightCanvasX + K / 2,
+    plateLeftX: 12,
+    plateRightX: Math.max(12, w - 12 - CONFIRM_FACE_OFF.plateWidth),
+  };
+}
+
+/** Band height: full 247, or 220 when mid banners need the recovered space. */
+export function faceOffBandHeight(hasMidBanner: boolean): number {
+  return hasMidBanner ? CONFIRM_FACE_OFF.bandHeightMin : CONFIRM_FACE_OFF.bandHeight;
+}
+
+/** Ground line y scaled with the live band so soles stay inside. */
+export function faceOffGroundY(bandHeight: number): number {
+  return CONFIRM_FACE_OFF.groundY * (bandHeight / CONFIRM_FACE_OFF.bandHeight);
+}
+
+/** VS centre y scaled with the live band. */
+export function faceOffVsCenterY(bandHeight: number): number {
+  return CONFIRM_FACE_OFF.vsCenterY * (bandHeight / CONFIRM_FACE_OFF.bandHeight);
+}
 
 /** Scale from kit px → band pt for the shared face-off size. */
 export function confirmFaceOffScale(): number {
-  return CONFIRM_FACE_OFF.bodySize / CONFIRM_FACE_OFF.kitCanvas;
+  return CONFIRM_FACE_OFF.kitSize / CONFIRM_FACE_OFF.kitCanvas;
 }
 
-/** Kit canvas top (pt within the band) so soles sit on groundY. */
-export function confirmFaceOffKitTop(): number {
-  return CONFIRM_FACE_OFF.groundY - CONFIRM_FACE_OFF.kitGroundY * confirmFaceOffScale();
+/** Kit canvas top (pt within the band) so soles sit on the live ground line. */
+export function confirmFaceOffKitTop(bandHeight: number = CONFIRM_FACE_OFF.bandHeight): number {
+  return faceOffGroundY(bandHeight) - CONFIRM_FACE_OFF.kitGroundY * confirmFaceOffScale();
 }
 
-/** Sprite-box head→sole height at the shared scale (pt); opaque stills read ~1/1.12 of this. */
+/** Sprite-box head→sole height at the shared scale (pt). */
 export function confirmFaceOffVisibleBodyHeight(): number {
   return (CONFIRM_FACE_OFF.kitGroundY - CONFIRM_FACE_OFF.kitIdleHeadTop) * confirmFaceOffScale();
 }

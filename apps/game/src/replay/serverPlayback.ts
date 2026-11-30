@@ -46,6 +46,7 @@ export function tryConfirmedResultFromFight(
 /**
  * First-run Replay / Result: backend fight only.
  * Never invents XP or substitutes a different robot from DEV golden.
+ * Player-facing messages stay short — protocol detail belongs in logs only.
  */
 export function resolveFirstRunConfirmedResult(
   lastFight: FightSuccess | null | undefined,
@@ -54,16 +55,14 @@ export function resolveFirstRunConfirmedResult(
     return {
       status: 'blocked',
       reason: 'missing_fight',
-      message:
-        'Start a fight from Confirm so Replay and Result use the server-precomputed battle. Fixture replays are not used on the first-run path.',
+      message: 'Start a fight from Confirm to watch the replay.',
     };
   }
   if (!lastFight.sealedBuilds) {
     return {
       status: 'blocked',
       reason: 'missing_sealed_builds',
-      message:
-        'Server fight is missing sealed builds for the garage loadout. Same-robot playback cannot proceed.',
+      message: 'The fight data was incomplete. Please try again.',
     };
   }
   const confirmed = tryConfirmedResultFromFight(lastFight);
@@ -71,8 +70,7 @@ export function resolveFirstRunConfirmedResult(
     return {
       status: 'blocked',
       reason: 'invalid_replay',
-      message:
-        'Fight response did not include a sealed combat-v1 replay. Live Supabase combat-v1 is required — DEV scaffold is not first-run playback.',
+      message: 'The fight result could not be loaded. Please try again.',
     };
   }
   return { status: 'confirmed', confirmed };

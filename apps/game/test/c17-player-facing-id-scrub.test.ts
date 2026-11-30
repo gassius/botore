@@ -18,6 +18,7 @@ const PLAYER_FACING_SOURCES = [
   'src/replay/FightResultContent.tsx',
   'src/first-run/slots/FightResultSlot.tsx',
   'src/first-run/slots/ReplaySlot.tsx',
+  'src/fight/screens/ConfirmFightScreen.tsx',
   'src/fight-view/FightViewHud.tsx',
   'src/fight-view/FightViewBottomBand.tsx',
   'src/fight-view/FightViewMuteControl.tsx',

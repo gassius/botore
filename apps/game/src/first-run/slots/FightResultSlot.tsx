@@ -70,7 +70,7 @@ export function FightResultSlot(): React.ReactElement {
       >
         <ScreenHeader title="Fight Result" onBack={goBack} />
         <StatusErrorBanner
-          title="Backend result required"
+          title="Couldn't load result"
           detail={resolution.message}
           testID="result-blocked"
         />

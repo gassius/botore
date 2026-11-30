@@ -24,6 +24,11 @@ export type CoreStripProps = {
   readonly themEnergy: number;
   /** Design-capture: start with the HP/Energy overlay open. */
   readonly initiallyOpen?: boolean;
+  /**
+   * Confirm Fight face-off density: 48 pt strip, ≥13 pt labels, lead values
+   * graphite on mustard pills (sign-off A4–A8).
+   */
+  readonly density?: 'default' | 'faceOff';
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
 };
@@ -38,12 +43,48 @@ function CoreChip({
   label,
   you,
   them,
+  faceOff,
 }: {
   readonly label: string;
   readonly you: number;
   readonly them: number;
+  readonly faceOff: boolean;
 }): React.ReactElement {
   const winner = lead(you, them);
+  const youLead = winner === 'you';
+  const themLead = winner === 'them';
+  if (faceOff) {
+    return (
+      <View style={[styles.chip, styles.chipFaceOff]}>
+        <Text style={styles.chipLabelFaceOff} allowFontScaling maxFontSizeMultiplier={1.2}>
+          {label}
+        </Text>
+        <View style={styles.chipPairFaceOff}>
+          <View style={[styles.chipPill, youLead ? styles.chipPillLead : null]}>
+            <Text
+              style={[styles.chipNumFaceOff, youLead ? styles.chipNumLeadFaceOff : null]}
+              allowFontScaling
+              maxFontSizeMultiplier={1.2}
+            >
+              {you}
+            </Text>
+          </View>
+          <Text style={styles.dotFaceOff} allowFontScaling maxFontSizeMultiplier={1.2}>
+            ·
+          </Text>
+          <View style={[styles.chipPill, themLead ? styles.chipPillLead : null]}>
+            <Text
+              style={[styles.chipNumFaceOff, themLead ? styles.chipNumLeadFaceOff : null]}
+              allowFontScaling
+              maxFontSizeMultiplier={1.2}
+            >
+              {them}
+            </Text>
+          </View>
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={styles.chip}>
       <Text style={styles.chipLabel} allowFontScaling={false}>
@@ -99,10 +140,12 @@ export function CoreStrip({
   youEnergy,
   themEnergy,
   initiallyOpen = false,
+  density = 'default',
   style,
   testID = 'confirm-core-strip',
 }: CoreStripProps): React.ReactElement {
   const [open, setOpen] = useState(initiallyOpen);
+  const faceOff = density === 'faceOff';
   const collapsedA11y = `Core attributes. Strength ${you.str} versus ${them.str}, Speed ${you.spd} versus ${them.spd}, Agility ${you.agi} versus ${them.agi}, Stamina ${you.sta} versus ${them.sta}. Double tap to show HP and Energy.`;
   const expandedA11y = `${collapsedA11y} HP ${youHp} versus ${themHp}. Energy ${youEnergy} versus ${themEnergy}.`;
 
@@ -112,20 +155,34 @@ export function CoreStrip({
         accessibilityRole="button"
         accessibilityLabel={open ? expandedA11y : collapsedA11y}
         onPress={() => setOpen((v) => !v)}
-        style={[styles.strip, style]}
+        style={[styles.strip, faceOff ? styles.stripFaceOff : null, style]}
         testID={testID}
       >
         <View style={styles.stripHead}>
-          <Text style={styles.stripTitle} allowFontScaling={false}>
+          <Text
+            style={[styles.stripTitle, faceOff ? styles.stripTitleFaceOff : null]}
+            allowFontScaling={!faceOff ? false : true}
+            {...(faceOff ? { maxFontSizeMultiplier: 1.2 } : {})}
+          >
             CORE
           </Text>
-          <Text style={styles.chevron} allowFontScaling={false}>
+          <Text
+            style={[styles.chevron, faceOff ? styles.chevronFaceOff : null]}
+            allowFontScaling={!faceOff ? false : true}
+            {...(faceOff ? { maxFontSizeMultiplier: 1.2 } : {})}
+          >
             {open ? '▾' : '▸'}
           </Text>
         </View>
         <View style={styles.chips}>
           {CORE_ORDER.map((k) => (
-            <CoreChip key={k} label={ATTR_FACEOFF[k]} you={you[k]} them={them[k]} />
+            <CoreChip
+              key={k}
+              label={ATTR_FACEOFF[k]}
+              you={you[k]}
+              them={them[k]}
+              faceOff={faceOff}
+            />
           ))}
         </View>
       </Pressable>
@@ -186,6 +243,8 @@ export function CoreStrip({
 // Keep ATTR_FULL referenced for a11y completeness in future expansions.
 void ATTR_FULL;
 
+const FACE_OFF_SECONDARY_INK = '#5E574C';
+
 const styles = StyleSheet.create({
   strip: {
     width: '100%',
@@ -200,6 +259,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
+  stripFaceOff: {
+    minHeight: 48,
+    height: 48,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
   stripHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -212,10 +277,17 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     color: garageTag.graphite,
   },
+  stripTitleFaceOff: {
+    fontSize: 13,
+  },
   chevron: {
     fontWeight: '800',
     fontSize: 12,
     color: garageTag.steel,
+  },
+  chevronFaceOff: {
+    fontSize: 13,
+    color: FACE_OFF_SECONDARY_INK,
   },
   chips: {
     flex: 1,
@@ -230,16 +302,49 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  chipFaceOff: {
+    height: 40,
+  },
   chipLabel: {
     fontWeight: '700',
     fontSize: 8,
     letterSpacing: 0.3,
     color: garageTag.steel,
   },
+  chipLabelFaceOff: {
+    fontWeight: '800',
+    fontSize: 13,
+    letterSpacing: 0.3,
+    color: FACE_OFF_SECONDARY_INK,
+  },
   chipPair: {
     fontWeight: '700',
     fontSize: 11,
     fontVariant: ['tabular-nums'],
+  },
+  chipPairFaceOff: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  chipPill: {
+    minWidth: 18,
+    paddingHorizontal: 3,
+    paddingVertical: 1,
+    borderRadius: 3,
+    alignItems: 'center',
+  },
+  chipPillLead: {
+    backgroundColor: garageTag.mustard,
+  },
+  chipNumFaceOff: {
+    fontWeight: '800',
+    fontSize: 13,
+    fontVariant: ['tabular-nums'],
+    color: FACE_OFF_SECONDARY_INK,
+  },
+  chipNumLeadFaceOff: {
+    color: garageTag.graphite,
   },
   num: {
     color: garageTag.graphite,
@@ -251,6 +356,11 @@ const styles = StyleSheet.create({
   },
   dot: {
     color: garageTag.steel,
+  },
+  dotFaceOff: {
+    color: FACE_OFF_SECONDARY_INK,
+    fontWeight: '700',
+    fontSize: 13,
   },
   dim: {
     flex: 1,

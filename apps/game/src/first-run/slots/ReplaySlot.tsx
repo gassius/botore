@@ -387,7 +387,7 @@ export function ReplaySlot(): React.ReactElement {
       >
         <ScreenHeader title="Fight View" onBack={goBack} />
         <StatusErrorBanner
-          title="Server fight required"
+          title="Couldn't load fight"
           detail={resolution.message}
           testID="replay-blocked"
         />

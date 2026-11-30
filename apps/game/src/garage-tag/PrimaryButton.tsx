@@ -23,6 +23,9 @@ export type PrimaryButtonProps = {
   busy?: boolean;
   /** Oxide unsaved-change dot (D3 EQUIP). */
   showUnsavedDot?: boolean;
+  /** Override label size (Confirm START FIGHT = 18). */
+  labelFontSize?: number;
+  maxFontSizeMultiplier?: number;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
@@ -35,6 +38,8 @@ export function PrimaryButton({
   onDisabledPress,
   busy = false,
   showUnsavedDot = false,
+  labelFontSize,
+  maxFontSizeMultiplier,
   style,
   testID,
 }: PrimaryButtonProps): React.ReactElement {
@@ -66,9 +71,14 @@ export function PrimaryButton({
         />
       ) : (
         <Text
-          style={[styles.label, disabled ? styles.labelDisabled : null]}
+          style={[
+            styles.label,
+            disabled ? styles.labelDisabled : null,
+            labelFontSize != null ? { fontSize: labelFontSize } : null,
+          ]}
           numberOfLines={2}
           allowFontScaling
+          {...(maxFontSizeMultiplier != null ? { maxFontSizeMultiplier } : {})}
         >
           {label}
         </Text>

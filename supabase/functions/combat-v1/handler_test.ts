@@ -227,6 +227,55 @@ Deno.test('handler maps allowance exhausted', async () => {
   assertEquals(res.status, 409);
 });
 
+Deno.test(
+  'failed init before persist does not call persistFightResult (charge timing: deduct only on successful sealed persist)',
+  async () => {
+    let persistCalls = 0;
+    const res = await handleCombatRequest(
+      post({ opponentId: 'opp-sir-bot' }),
+      baseDeps({
+        prepareFightContext: async () => ({
+          ok: false,
+          code: 'allowance_exhausted',
+          message: 'daily fight allowance exhausted',
+          allowancesRemaining: 0,
+        }),
+        persistFightResult: async () => {
+          persistCalls += 1;
+          return okPersist();
+        },
+      }),
+    );
+    assertEquals(res.status, 409);
+    assertEquals(persistCalls, 0);
+  },
+);
+
+Deno.test(
+  'persistFightResult ok:false returns error without treating as spent fight (charge stays with DB txn rollback)',
+  async () => {
+    let persistCalls = 0;
+    const res = await handleCombatRequest(
+      post({ opponentId: 'opp-sir-bot' }, { 'Idempotency-Key': 'test-key-persist-fail' }),
+      baseDeps({
+        persistFightResult: async () => {
+          persistCalls += 1;
+          return {
+            ok: false,
+            code: 'allowance_exhausted',
+            message: 'daily fight allowance exhausted',
+            allowancesRemaining: 0,
+          };
+        },
+      }),
+    );
+    assertEquals(res.status, 409);
+    assertEquals(persistCalls, 1);
+    const body = await res.json();
+    assertEquals(body.code, 'allowance_exhausted');
+  },
+);
+
 Deno.test('handler persists durable replay on eligible context', async () => {
   let persisted = false;
   const res = await handleCombatRequest(

@@ -6,6 +6,7 @@
 import {
   ReplayValidationError,
   validateReplay,
+  validateReplayV2,
   verifyReplay,
   verifyReplayV2,
   type BattleOutcome,
@@ -61,7 +62,8 @@ export interface ConfirmedFightResult {
   readonly media: HistoricalMediaVersions;
   /** Authoritative sealed builds for assembler — not scene paint aliases. */
   readonly builds: SealedFightBuilds;
-  readonly replay: BattleReplay;
+  /** Sealed combat-v1 or combat-v2 replay (rulesVersion discriminates). */
+  readonly replay: BattleReplay | BattleReplayV2;
   readonly label: 'CONFIRMED' | 'DEV';
 }
 
@@ -91,8 +93,34 @@ function assertVerified(replay: BattleReplay | BattleReplayV2): void {
   }
 }
 
+/**
+ * Validate a sealed replay for the response rulesVersion.
+ * combat-v2 must use validateReplayV2 — v1 validateReplay rejects v2 event shapes
+ * and was blocking Start Fight on hosted Dev after the combat-v2 flag flipped.
+ */
+export function validateSealedReplay(
+  raw: unknown,
+  rulesVersion: string,
+): BattleReplay | BattleReplayV2 {
+  try {
+    const envelopeRules =
+      raw !== null && typeof raw === 'object' && 'rulesVersion' in raw
+        ? (raw as { rulesVersion?: unknown }).rulesVersion
+        : undefined;
+    if (rulesVersion === 'combat-v2' || envelopeRules === 'combat-v2') {
+      return validateReplayV2(raw);
+    }
+    return validateReplay(raw);
+  } catch (err) {
+    if (err instanceof ReplayValidationError) {
+      throw new ConfirmedResultIntegrityError(err.message);
+    }
+    throw err;
+  }
+}
+
 function assertReplayEnvelope(
-  replay: BattleReplay,
+  replay: BattleReplay | BattleReplayV2,
   expected: { battleId: string; rulesVersion: string; replayChecksum: string },
 ): void {
   assertVerified(replay);
@@ -144,7 +172,7 @@ export function confirmedResultFromFightResponse(
   response: FightComputeResponse,
   builds?: SealedFightBuilds,
 ): ConfirmedFightResult {
-  const replay = validateReplay(response.replay);
+  const replay = validateSealedReplay(response.replay, response.rulesVersion);
   assertReplayEnvelope(replay, {
     battleId: response.battleId,
     rulesVersion: response.rulesVersion,
@@ -170,22 +198,33 @@ export function confirmedResultFromFightResponse(
       atlasVersions: response.atlasVersions,
       loadoutVersionIds: response.loadoutVersionIds,
     },
-    builds: builds ?? sealedBuildsForDevReplay(replay.fighters),
+    builds:
+      builds ??
+      sealedBuildsForDevReplay(
+        replay.fighters as unknown as readonly [FighterSnapshot, FighterSnapshot],
+      ),
     replay,
     label: 'CONFIRMED',
   };
 }
 
 /**
- * Map F9 `FightSuccess` (combat-v1 response) → confirmed presentation model.
+ * Map F9 `FightSuccess` (combat-v1 / combat-v2 response) → confirmed presentation model.
  * Outcome comes from the sealed replay; XP/allowances from the server payload only.
  */
 export function confirmedResultFromFightSuccess(fight: FightSuccess): ConfirmedFightResult {
-  const replay = validateReplay(fight.replay);
+  const replay = validateSealedReplay(fight.replay, fight.rulesVersion);
   assertReplayEnvelope(replay, {
     battleId: fight.battleId,
     rulesVersion: fight.rulesVersion,
-    replayChecksum: fight.replayChecksum || (fight.replay as BattleReplay).checksum,
+    replayChecksum:
+      fight.replayChecksum ||
+      (typeof fight.replay === 'object' &&
+      fight.replay !== null &&
+      'checksum' in fight.replay &&
+      typeof (fight.replay as { checksum: unknown }).checksum === 'string'
+        ? (fight.replay as { checksum: string }).checksum
+        : ''),
   });
   const loadoutVersionIds =
     typeof fight.loadoutVersionIds.attacker === 'string' &&

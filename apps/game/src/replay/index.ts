@@ -7,6 +7,7 @@ export {
   fighterDisplayName,
   formatOutcomeLine,
   resolvePlaybackMedia,
+  validateSealedReplay,
 } from './confirmedResult';
 export type {
   ConfirmedFightResult,

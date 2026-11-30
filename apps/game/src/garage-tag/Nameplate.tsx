@@ -11,6 +11,8 @@ export type NameplateProps = {
   badge?: string;
   /** Player plate: Oxide `#E8771C` rim (D11 Confirm face-off). */
   oxideRim?: boolean;
+  /** Confirm Fight face-off: 17 / 13 pt, secondary ink subtitle. */
+  density?: 'default' | 'faceOff';
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
@@ -24,6 +26,7 @@ export function Nameplate({
   subtitle,
   badge,
   oxideRim = false,
+  density = 'default',
   style,
   testID,
 }: NameplateProps): React.ReactElement {
@@ -32,26 +35,41 @@ export function Nameplate({
     typeof subtitle === 'string' && subtitle.trim().length > 0
       ? playerFacingDisplayName(subtitle)
       : null;
+  const faceOff = density === 'faceOff';
   return (
-    <View style={[styles.tag, oxideRim ? styles.oxideRim : null, style]} testID={testID}>
+    <View
+      style={[
+        styles.tag,
+        oxideRim ? styles.oxideRim : null,
+        faceOff ? styles.tagFaceOff : null,
+        style,
+      ]}
+      testID={testID}
+    >
       <View style={[styles.rivet, styles.rivetL]} />
       <View style={[styles.rivet, styles.rivetR]} />
       {badge ? (
-        <Text style={styles.badge} allowFontScaling>
+        <Text style={styles.badge} allowFontScaling maxFontSizeMultiplier={1.2}>
           {badge}
         </Text>
       ) : null}
       <Text
-        style={styles.name}
+        style={[styles.name, faceOff ? styles.nameFaceOff : null]}
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.72}
         allowFontScaling
+        maxFontSizeMultiplier={1.2}
       >
         {safeName}
       </Text>
       {safeSubtitle ? (
-        <Text style={styles.subtitle} numberOfLines={1} allowFontScaling>
+        <Text
+          style={[styles.subtitle, faceOff ? styles.subtitleFaceOff : null]}
+          numberOfLines={1}
+          allowFontScaling
+          maxFontSizeMultiplier={1.2}
+        >
           {safeSubtitle}
         </Text>
       ) : null}
@@ -96,6 +114,10 @@ const styles = StyleSheet.create({
     color: garageTag.mustard,
     marginBottom: 2,
   },
+  tagFaceOff: {
+    minHeight: 48,
+    paddingVertical: 6,
+  },
   name: {
     fontSize: 16,
     fontWeight: '800',
@@ -105,6 +127,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     width: '100%',
   },
+  nameFaceOff: {
+    fontSize: 17,
+  },
   subtitle: {
     marginTop: 2,
     fontSize: 12,
@@ -113,5 +138,9 @@ const styles = StyleSheet.create({
     color: garageTag.steel,
     textAlign: 'center',
     width: '100%',
+  },
+  subtitleFaceOff: {
+    fontSize: 13,
+    color: '#5E574C',
   },
 });
