@@ -601,7 +601,7 @@ export function CustomiseScreen(props: {
         testID="slot-create-bot"
         scroll={false}
         footer={
-          <View style={styles.footerCol} testID="create-bot-look-footer">
+          <View style={styles.createFooterCol} testID="create-bot-look-footer">
             {draft.error ? (
               <Text
                 style={styles.createError}
@@ -613,7 +613,12 @@ export function CustomiseScreen(props: {
               </Text>
             ) : null}
             {draft.helperText ? (
-              <Text style={styles.createHelper} allowFontScaling testID="create-bot-helper">
+              <Text
+                style={styles.createHelper}
+                allowFontScaling
+                numberOfLines={2}
+                testID="create-bot-helper"
+              >
                 {draft.helperText}
               </Text>
             ) : null}
@@ -645,7 +650,7 @@ export function CustomiseScreen(props: {
           </View>
         }
       >
-        <View style={styles.body} testID="create-bot-look-body">
+        <View style={styles.createBody} testID="create-bot-look-body">
           <ScreenHeader
             title="Create Bot"
             {...(createBusy
@@ -660,7 +665,7 @@ export function CustomiseScreen(props: {
             testID="create-bot-header"
           />
           {props.createProgress ?? null}
-          <View style={styles.stage} testID="create-bot-look-stage">
+          <View style={[styles.stage, styles.stageCreate]} testID="create-bot-look-stage">
             <View style={styles.floor} />
             <BotAssemblerSlot
               loadout={{
@@ -677,7 +682,7 @@ export function CustomiseScreen(props: {
               style={styles.hero}
               testID="create-bot-assembler"
             />
-            <View style={styles.nameplateRow} testID="create-bot-nameplate-row">
+            <View style={styles.nameplateRowCreate} testID="create-bot-nameplate-row">
               {nameEditing ? (
                 <TextInput
                   value={pendingName}
@@ -719,7 +724,7 @@ export function CustomiseScreen(props: {
           </View>
 
           {/* B2: local draft snapshot — no getFighterAttributes on an owned bot. */}
-          <View style={{ height: CUSTOMISE_STATS_PANEL_HEIGHT }}>
+          <View style={{ height: CUSTOMISE_STATS_PANEL_HEIGHT, flexShrink: 0 }}>
             <CustomiseStatsPanel
               mode="secondaries"
               baseCore={createBaseSnap.core}
@@ -1041,6 +1046,15 @@ const styles = StyleSheet.create({
     // Signed-off vertical rhythm: gap 8 (was 10) so 390×844 clears footer (B1).
     gap: 8,
   },
+  /** Create Look: taller footer (helper + Back/Create) — compress + clip under insets. */
+  createBody: {
+    flex: 1,
+    minHeight: 0,
+    gap: 4,
+    overflow: 'hidden',
+    // Keep strip above ScreenChrome footer (incl. cancelled pad).
+    paddingBottom: 4,
+  },
   stage: {
     flexGrow: 1,
     flexShrink: 1,
@@ -1053,6 +1067,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'flex-end',
+  },
+  stageCreate: {
+    // Drop below normal min so weapon strip clears the helper row (D1 step2).
+    minHeight: 100,
   },
   floor: {
     position: 'absolute',
@@ -1077,6 +1095,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 12,
+    zIndex: 2,
+    gap: 6,
+  },
+  nameplateRowCreate: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
     zIndex: 2,
     gap: 6,
   },
@@ -1140,6 +1165,15 @@ const styles = StyleSheet.create({
     gap: 10,
     // No marginTop — ScreenChrome footer already has paddingTop 12 (B1).
   },
+  /** Create Look: own row for helper below cards; cancel ScreenChrome padTop so
+   * the paper fill does not paint over the strip’s bottom edge. */
+  createFooterCol: {
+    marginTop: -12,
+    paddingTop: 8,
+    gap: 6,
+    backgroundColor: garageTag.paper,
+    zIndex: 2,
+  },
   actions: {
     flexDirection: 'row',
     gap: 10,
@@ -1179,6 +1213,7 @@ const styles = StyleSheet.create({
     fontSize: garageTag.type.label,
     fontWeight: '600',
     color: garageTag.labelInk,
+    flexShrink: 0,
   },
   createError: {
     textAlign: 'center',
