@@ -6,17 +6,19 @@
 import { garageTag } from '../../garage-tag/tokens';
 
 export const CREATE_BOT_LAYOUT = {
-  /** Hero panel (pt). */
+  /**
+   * Hero panel (pt). Spec 334×168 cannot hold spriteBox 218 without clipping;
+   * height = spriteBox + 2×8 padding so overflow:hidden keeps thighs + New name.
+   */
   heroWidth: 334,
-  /** Compact hero so secondaries clear the footer helper + CTA (D1). */
-  heroHeight: 78,
+  heroHeight: 234,
   /**
    * BotAssembler `size` so ~148 dp of art is visible (~68% of the box).
    * Floor: max(140, 0.28×390) = 140; sign-off exceeds at 148.
    */
-  spriteBox: 160,
+  spriteBox: 218,
   nameInputWidth: 152,
-  nameInputHeight: 40,
+  nameInputHeight: 48,
   /** Progress segments (two × 163×24). */
   progressWidth: 163,
   progressHeight: 24,

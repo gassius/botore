@@ -269,7 +269,8 @@ describe('D6 / 1amjtrf0x3m Create Bot view', () => {
     expect(screen).toContain('CREATE_BOT_LAYOUT');
     expect(screen).not.toContain('create-bot-weapon-strip');
     expect(screen).not.toContain('Starting paint');
-    expect(CREATE_BOT_LAYOUT.spriteBox).toBe(160);
+    expect(CREATE_BOT_LAYOUT.heroHeight).toBe(234);
+    expect(CREATE_BOT_LAYOUT.spriteBox).toBe(218);
     expect(CREATE_BOT_LAYOUT.labelInk).toBe('#5E574C');
     expect(garageTag.labelInk).toBe('#5E574C');
     // Step 2 reuses Customise bot size (3f wins).
@@ -279,6 +280,8 @@ describe('D6 / 1amjtrf0x3m Create Bot view', () => {
     expect(customise).toContain("mode === 'create'");
     expect(customise).toContain('create-bot-look-tabs');
     expect(customise).toContain('create-bot-submit');
+    expect(customise).toContain('CUSTOMISE_BOT_SIZE + 100');
+    expect(customise).toContain('styles.stageCreate');
 
     const slot = readSource('src/first-run/slots/CreateBotSlot.tsx');
     expect(slot).toContain('CreateBotScreen');

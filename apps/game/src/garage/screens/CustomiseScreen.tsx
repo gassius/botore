@@ -599,7 +599,8 @@ export function CustomiseScreen(props: {
     return (
       <ScreenChrome
         testID="slot-create-bot"
-        scroll={false}
+        // Scroll under insets so stageCreate keeps ≥200 and the head stays unclipped.
+        scroll
         footer={
           <View style={styles.createFooterCol} testID="create-bot-look-footer">
             {draft.error ? (
@@ -610,16 +611,6 @@ export function CustomiseScreen(props: {
                 accessibilityRole="alert"
               >
                 {draft.error}
-              </Text>
-            ) : null}
-            {draft.helperText ? (
-              <Text
-                style={styles.createHelper}
-                allowFontScaling
-                numberOfLines={2}
-                testID="create-bot-helper"
-              >
-                {draft.helperText}
               </Text>
             ) : null}
             <View style={styles.actions} testID="create-bot-look-actions">
@@ -679,7 +670,7 @@ export function CustomiseScreen(props: {
               motionPose="idle"
               size={CUSTOMISE_BOT_SIZE}
               label="New bot look preview"
-              style={styles.hero}
+              style={[styles.hero, styles.heroCreate]}
               testID="create-bot-assembler"
             />
             <View style={styles.nameplateRowCreate} testID="create-bot-nameplate-row">
@@ -773,6 +764,17 @@ export function CustomiseScreen(props: {
             }}
             testID="create-bot-look-picker"
           />
+
+          {draft.helperText ? (
+            <Text
+              style={styles.createHelper}
+              allowFontScaling
+              numberOfLines={2}
+              testID="create-bot-helper"
+            >
+              {draft.helperText}
+            </Text>
+          ) : null}
         </View>
       </ScreenChrome>
     );
@@ -1046,14 +1048,12 @@ const styles = StyleSheet.create({
     // Signed-off vertical rhythm: gap 8 (was 10) so 390×844 clears footer (B1).
     gap: 8,
   },
-  /** Create Look: taller footer (helper + Back/Create) — compress + clip under insets. */
+  /** Create Look: scroll body; stage sized to sprite so the head stays clear. */
   createBody: {
-    flex: 1,
+    flexGrow: 1,
     minHeight: 0,
-    gap: 4,
-    overflow: 'hidden',
-    // Keep strip above ScreenChrome footer (incl. cancelled pad).
-    paddingBottom: 4,
+    gap: 6,
+    paddingBottom: 12,
   },
   stage: {
     flexGrow: 1,
@@ -1069,8 +1069,11 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   stageCreate: {
-    // Drop below normal min so weapon strip clears the helper row (D1 step2).
-    minHeight: 100,
+    // AD @ 6dda921: was 100 (clipped head). Floor ≥ CUSTOMISE_STAGE_MIN_HEIGHT (200);
+    // size to sprite + top inset + nameplate so helmet clears under 47/48 insets.
+    minHeight: CUSTOMISE_BOT_SIZE + 100,
+    flexShrink: 0,
+    flexGrow: 0,
   },
   floor: {
     position: 'absolute',
@@ -1090,6 +1093,11 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 48,
     justifyContent: 'center',
+  },
+  /** Create Look — pad top so kit-v003 helmet clears stage border. */
+  heroCreate: {
+    top: 24,
+    bottom: 52,
   },
   nameplateRow: {
     flexDirection: 'row',
@@ -1165,11 +1173,8 @@ const styles = StyleSheet.create({
     gap: 10,
     // No marginTop — ScreenChrome footer already has paddingTop 12 (B1).
   },
-  /** Create Look: own row for helper below cards; cancel ScreenChrome padTop so
-   * the paper fill does not paint over the strip’s bottom edge. */
+  /** Create Look: Back/Create only. Helper lives below the strip in createBody. */
   createFooterCol: {
-    marginTop: -12,
-    paddingTop: 8,
     gap: 6,
     backgroundColor: garageTag.paper,
     zIndex: 2,

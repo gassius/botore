@@ -291,7 +291,8 @@ export function CreateBotScreen(props: {
   return (
     <ScreenChrome
       testID="slot-create-bot"
-      scroll={false}
+      // Scroll under 47/48 insets so hero (spriteBox + pad) stays unclipped (AD @ 6dda921).
+      scroll
       footer={
         <View style={styles.footer}>
           {/* Own row between secondaries and CTA — never over BLOCK/DODGE/REFLEX (D1). */}
@@ -436,10 +437,9 @@ export function CreateBotScreen(props: {
 
 const styles = StyleSheet.create({
   form: {
-    flex: 1,
-    gap: 2,
+    flexGrow: 1,
+    gap: 10,
     minHeight: 0,
-    overflow: 'hidden',
   },
   hero: {
     width: '100%',
@@ -447,24 +447,27 @@ const styles = StyleSheet.create({
     height: CREATE_BOT_LAYOUT.heroHeight,
     alignSelf: 'center',
     flexDirection: 'row',
-    gap: 10,
+    gap: 12,
     borderWidth: garageTag.outline,
     borderColor: garageTag.graphite,
     borderRadius: garageTag.cutCorner,
     backgroundColor: garageTag.paper,
+    // Hero height = spriteBox + 2×padding so hidden overflow only trims atlas margin.
     overflow: 'hidden',
-    padding: 6,
+    padding: 8,
     flexShrink: 0,
   },
   spriteBox: {
-    width: 96,
+    // Width tracks visible art (~68% of size) + pad; height is the full spriteBox.
+    width: CREATE_BOT_LAYOUT.spriteBox * 0.68 + 16,
+    height: CREATE_BOT_LAYOUT.spriteBox,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
+    flexShrink: 0,
   },
   nameCol: {
     flex: 1,
-    gap: 4,
+    gap: 6,
     justifyContent: 'center',
   },
   sectionLabel: {
@@ -507,7 +510,7 @@ const styles = StyleSheet.create({
   },
   reroll: {
     alignSelf: 'flex-start',
-    minHeight: 28,
+    minHeight: 36,
     paddingHorizontal: 10,
     borderWidth: 2,
     borderColor: garageTag.graphite,
