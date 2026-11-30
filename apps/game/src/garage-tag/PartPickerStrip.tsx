@@ -213,10 +213,11 @@ const styles = StyleSheet.create({
   strip: {
     flexGrow: 0,
     flexShrink: 0,
-    height: CARD_H + 8,
+    // Height == tile — no vertical pad that would eat the 12 pt footer gap (B1).
+    height: CARD_H,
   },
   stripContent: {
-    paddingVertical: 4,
+    paddingVertical: 0,
   },
   card: {
     width: CARD_W,

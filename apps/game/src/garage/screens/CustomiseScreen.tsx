@@ -805,7 +805,8 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     minHeight: 0,
-    gap: 10,
+    // Signed-off vertical rhythm: gap 8 (was 10) so 390×844 clears footer (B1).
+    gap: 8,
   },
   stage: {
     flexGrow: 1,
@@ -904,7 +905,7 @@ const styles = StyleSheet.create({
   },
   footerCol: {
     gap: 10,
-    marginTop: 12,
+    // No marginTop — ScreenChrome footer already has paddingTop 12 (B1).
   },
   actions: {
     flexDirection: 'row',

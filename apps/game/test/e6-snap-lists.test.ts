@@ -18,9 +18,9 @@ import {
 } from '../src/garage-tag/snap/snapMetrics';
 
 describe('E6 snap metrics (A6 TILES-SPEC / D5 / D7 / D8)', () => {
-  it('documents Customise 105×186 tiles, snap 113, clip 331 (1amjtrf0x3f)', () => {
+  it('documents Customise 105×174 tiles, snap 113, clip 331 (1amjtrf0x3f)', () => {
     expect(CUSTOMISE_CAROUSEL.tileWidth).toBe(105);
-    expect(CUSTOMISE_CAROUSEL.tileHeight).toBe(186);
+    expect(CUSTOMISE_CAROUSEL.tileHeight).toBe(174);
     expect(CUSTOMISE_CAROUSEL.gap).toBe(8);
     expect(customiseCarouselSnapInterval()).toBe(113);
     expect(CUSTOMISE_CAROUSEL.viewportClip).toBe(331);

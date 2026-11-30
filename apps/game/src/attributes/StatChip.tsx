@@ -55,10 +55,9 @@ export function StatChip({
           card ? styles.textCard : styles.textModal,
           { color: positive ? garageTag.gain : garageTag.loss },
         ]}
-        allowFontScaling={false}
+        allowFontScaling
+        maxFontSizeMultiplier={1.2}
         numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.72}
       >
         {formatted.text}
       </Text>

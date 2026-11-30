@@ -65,7 +65,8 @@ export function TabBar({
                 disabled ? styles.labelDisabled : null,
               ]}
               numberOfLines={1}
-              allowFontScaling={false}
+              allowFontScaling
+              maxFontSizeMultiplier={1.2}
             >
               {tab.label}
             </Text>

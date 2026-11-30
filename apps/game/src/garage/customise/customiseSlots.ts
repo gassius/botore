@@ -159,7 +159,7 @@ export const CUSTOMISE_STAGE_MIN_HEIGHT = 200;
 export const CUSTOMISE_STATS_PANEL_HEIGHT = 100;
 
 /** Horizontal picker card size — E6 / D7 snap carousel (pt). */
-export const PART_PICKER_CARD = { width: 105, height: 186 } as const;
+export const PART_PICKER_CARD = { width: 105, height: 174 } as const;
 
 /**
  * BotAssembler `size` so ~150 pt of art is visible (~68% of the box).

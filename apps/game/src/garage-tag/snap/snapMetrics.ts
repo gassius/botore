@@ -10,10 +10,10 @@ export const CUSTOMISE_CAROUSEL = {
   /** Fixed tile width (pt). */
   tileWidth: 105,
   /**
-   * Tile height (pt) — art + 15pt name + up to 4×20pt chips with room so the
-   * strip clears DISCARD/EQUIP by ≥12 pt (1amjtrf0x3f B2).
+   * Tile height (pt) — art 52 + name + 4×20pt chips (~165 content) in 174 so
+   * the strip (height == tile) clears EQUIP by ≥12 pt at 390×844 (B1).
    */
-  tileHeight: 186,
+  tileHeight: 174,
   /** Gap between tiles (pt). */
   gap: 8,
   /**

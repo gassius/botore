@@ -43,7 +43,7 @@ describe('1amjtrf0x3f Customise readability', () => {
     expect(CUSTOMISE_STAGE_HEIGHT).toBe(220);
     expect(CUSTOMISE_STATS_PANEL_HEIGHT).toBe(100);
     expect(CUSTOMISE_BOT_SIZE).toBe(240);
-    expect(CUSTOMISE_CAROUSEL.tileHeight).toBe(186);
+    expect(CUSTOMISE_CAROUSEL.tileHeight).toBe(174);
     expect(CUSTOMISE_CAROUSEL.gap).toBe(8);
     expect(CUSTOMISE_CAROUSEL.viewportClip).toBe(331);
     expect(CUSTOMISE_CAROUSEL.snapInterval).toBe(113);
@@ -74,14 +74,26 @@ describe('1amjtrf0x3f Customise readability', () => {
     expect(screen).toContain('garageTag.type.section');
     expect(screen).toContain('garageTag.type.hint');
     expect(screen).not.toContain('maxHeight: CUSTOMISE_STAGE_HEIGHT');
+    // B1: signed-off gap 8; single 12 pt chrome footer pad (no footerCol marginTop).
+    expect(screen).toMatch(/gap:\s*8/);
+    expect(screen).not.toMatch(/footerCol:[\s\S]*marginTop:\s*12/);
 
     const tabBar = readSource('src/garage-tag/TabBar.tsx');
     expect(tabBar).toContain('garageTag.touchFloor');
     expect(tabBar).toContain('garageTag.type.tab');
+    expect(tabBar).toContain('maxFontSizeMultiplier={1.2}');
+    expect(tabBar).not.toContain('allowFontScaling={false}');
 
     const chip = readSource('src/attributes/StatChip.tsx');
     expect(chip).toContain('height: 20');
     expect(chip).toContain('garageTag.type.chip');
     expect(chip).toContain('maxFontSizeMultiplier={1.2}');
+    expect(chip).not.toContain('minimumFontScale');
+    expect(chip).not.toContain('allowFontScaling={false}');
+
+    const stats = readSource('src/attributes/CustomiseStatsPanel.tsx');
+    expect(stats).toContain('maxFontSizeMultiplier={FONT_CAP}');
+    expect(stats).toContain('lineHeight: 16');
+    expect(stats).toContain('lineHeight: 22');
   });
 });
