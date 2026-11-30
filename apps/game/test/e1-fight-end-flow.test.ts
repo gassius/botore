@@ -217,6 +217,9 @@ describe('E1 design-capture victory/defeat fixtures', () => {
     const { resolveOutcomeKind } = await import('../src/result-overlay/resultCardModel');
     const victory = confirmedResultForResultCapture('victory');
     const defeat = confirmedResultForResultCapture('defeat');
+    const v2 = confirmedResultForResultCapture('combat-v2-18');
+    expect(v2.replay.rulesVersion).toBe('combat-v2');
+    expect(v2.replay.events.filter((e) => e.type === 'attack_selected').length).toBe(18);
     expect(resolveOutcomeKind(victory)).toBe('victory');
     expect(resolveOutcomeKind(defeat)).toBe('defeat');
     expect(victory.serverConfirmed).toBe(true);

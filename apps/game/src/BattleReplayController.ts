@@ -82,6 +82,11 @@ export class BattleReplayController {
       }
       case 'defeat_anim':
         break;
+      case 'attack_tag':
+      case 'hud_sync':
+      case 'combat_callout':
+      case 'crit_fx':
+        break;
       case 'victory_screen':
         this.stage.resultPanel.active = true;
         if (this.stage.resultPanel.setAttribute) {

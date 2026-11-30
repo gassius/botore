@@ -45,6 +45,13 @@ export {
   type RankingReturnTarget,
 } from './fightViewNavigation';
 export { FightViewHud, type FightViewHudProps, type FightViewHudSide } from './FightViewHud';
+export {
+  FightViewArenaFloats,
+  FIGHT_VIEW_ARENA_FLOAT_POP_MS,
+  FIGHT_VIEW_ARENA_FLOAT_HOLD_MS,
+  FIGHT_VIEW_ARENA_FLOAT_FADE_MS,
+} from './FightViewArenaFloats';
+export { arenaFloatFromCommand, type ArenaFloatCue } from './arenaFloatFromCommand';
 export { FightViewMuteControl, type FightViewMuteControlProps } from './FightViewMuteControl';
 export {
   FightViewBottomBand,

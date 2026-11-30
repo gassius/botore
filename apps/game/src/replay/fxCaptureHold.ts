@@ -39,7 +39,7 @@ export function formatReplayPlayLog(): string {
   return 'BOTORE_CAPTURE_REPLAY_PLAY:starting';
 }
 
-export const FX_CAPTURE_FAMILIES: readonly FxCaptureFamily[] = ['hit', 'dodge', 'defeat'];
+export const FX_CAPTURE_FAMILIES: readonly FxCaptureFamily[] = ['hit', 'dodge', 'defeat', 'crit'];
 
 export function initialFxCaptureHoldState(): FxCaptureHoldState {
   return { held: new Set<FxCaptureFamily>(), pendingHold: null };
@@ -78,9 +78,14 @@ export function fxFamilyFromAnimationCommand(cmd: AnimationCommand): FxCaptureFa
     case 'defeat_anim':
       return 'defeat';
     case 'motion_beat':
-      return cmd.fxFamily === 'dodge' || cmd.fxFamily === 'defeat' || cmd.fxFamily === 'hit'
+      return cmd.fxFamily === 'dodge' ||
+        cmd.fxFamily === 'defeat' ||
+        cmd.fxFamily === 'hit' ||
+        cmd.fxFamily === 'crit'
         ? cmd.fxFamily
         : null;
+    case 'crit_fx':
+      return 'crit';
     default:
       return null;
   }
@@ -90,7 +95,7 @@ export function fxFamilyFromAnimationCommand(cmd: AnimationCommand): FxCaptureFa
 export function countFxEvents(
   events: readonly { readonly type: string }[],
 ): Record<FxCaptureFamily, number> {
-  const counts: Record<FxCaptureFamily, number> = { hit: 0, dodge: 0, defeat: 0 };
+  const counts: Record<FxCaptureFamily, number> = { hit: 0, dodge: 0, defeat: 0, crit: 0 };
   for (const ev of events) {
     if (ev.type === 'damage_applied') counts.hit += 1;
     else if (ev.type === 'dodged') counts.dodge += 1;

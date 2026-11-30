@@ -7,8 +7,10 @@ import {
   ReplayValidationError,
   validateReplay,
   verifyReplay,
+  verifyReplayV2,
   type BattleOutcome,
   type BattleReplay,
+  type BattleReplayV2,
   type FighterSnapshot,
 } from '@botore/replay';
 import type { FightComputeResponse } from '@botore/contracts';
@@ -70,13 +72,17 @@ export class ConfirmedResultIntegrityError extends Error {
   }
 }
 
-function outcomeFromReplay(replay: BattleReplay): BattleOutcome {
+function outcomeFromReplay(replay: { readonly outcome: BattleOutcome }): BattleOutcome {
   return replay.outcome;
 }
 
-function assertVerified(replay: BattleReplay): void {
+function assertVerified(replay: BattleReplay | BattleReplayV2): void {
   try {
-    verifyReplay(replay);
+    if (replay.rulesVersion === 'combat-v2') {
+      verifyReplayV2(replay as BattleReplayV2);
+    } else {
+      verifyReplay(replay as BattleReplay);
+    }
   } catch (err) {
     if (err instanceof ReplayValidationError) {
       throw new ConfirmedResultIntegrityError(err.message);
@@ -226,7 +232,7 @@ export function confirmedResultFromFightSuccess(fight: FightSuccess): ConfirmedF
  * XP / allowances stay null — never fake completed backend progression.
  */
 export function confirmedResultFromDevReplay(
-  replay: BattleReplay,
+  replay: BattleReplay | BattleReplayV2,
   media?: Partial<HistoricalMediaVersions>,
   builds?: SealedFightBuilds,
 ): ConfirmedFightResult {
@@ -251,8 +257,12 @@ export function confirmedResultFromDevReplay(
       ...(media?.atlasVersions ? { atlasVersions: media.atlasVersions } : {}),
       ...(media?.loadoutVersionIds ? { loadoutVersionIds: media.loadoutVersionIds } : {}),
     },
-    builds: builds ?? sealedBuildsForDevReplay(replay.fighters),
-    replay,
+    builds:
+      builds ??
+      sealedBuildsForDevReplay(
+        replay.fighters as unknown as readonly [FighterSnapshot, FighterSnapshot],
+      ),
+    replay: replay as BattleReplay,
     label: 'DEV',
   };
 }

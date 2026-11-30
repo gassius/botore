@@ -19,15 +19,17 @@ export const ENVIRONMENT_LAYER_Z = {
   nearActor: 50,
   defeatFx: 55,
   hitFx: 80,
+  critFx: 85,
 } as const;
 
-export type ArenaFxFamily = 'hit' | 'dodge' | 'defeat';
+export type ArenaFxFamily = 'hit' | 'dodge' | 'defeat' | 'crit';
 
 /** FX family z values — arena siblings, not nested under an unranked parent. */
 export const FX_FAMILY_Z: Record<ArenaFxFamily, number> = {
   dodge: ENVIRONMENT_LAYER_Z.dodgeFx,
   defeat: ENVIRONMENT_LAYER_Z.defeatFx,
   hit: ENVIRONMENT_LAYER_Z.hitFx,
+  crit: ENVIRONMENT_LAYER_Z.critFx,
 };
 
 export function fxCueSiblingZ(family: ArenaFxFamily): number {

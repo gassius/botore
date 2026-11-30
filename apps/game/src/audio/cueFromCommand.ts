@@ -25,6 +25,8 @@ export function sfxClipsFromCommand(cmd: AnimationCommand): readonly TrialAudioC
       return cmd.markers
         .map((m) => MARKER_TO_CLIP[m])
         .filter((id): id is TrialAudioClipId => id != null);
+    case 'attack_tag':
+      return [];
     case 'attack_anim':
       // Legacy coarse path (tests / old queues). A2 compile uses motion_beat.
       if (cmd.attack === 'weapon' && cmd.heavyPhase === 'windup') return [];
@@ -39,6 +41,9 @@ export function sfxClipsFromCommand(cmd: AnimationCommand): readonly TrialAudioC
     case 'victory_screen':
       return cmd.winner != null ? ['win'] : [];
     case 'turn_banner':
+    case 'hud_sync':
+    case 'combat_callout':
+    case 'crit_fx':
       return [];
   }
 }

@@ -44,11 +44,29 @@ export function calloutFromCommand(
         detail: `${nameOf(cmd.actor, fighters)} swings`,
       };
     }
+    case 'attack_tag':
+      return null;
+    case 'combat_callout':
+      return { headline: cmd.headline, detail: cmd.detail };
     case 'damage_pop': {
       const target = nameOf(cmd.target, fighters);
       const attackerId = opts?.lastAttackerId;
       const attacker = attackerId ? nameOf(attackerId, fighters) : null;
-      if (opts?.wasHeavy) {
+      if (cmd.blocked) {
+        return {
+          headline: 'BLOCKED',
+          detail: attacker
+            ? `${target} blocks ${attacker}'s strike`
+            : `${target} blocks the strike`,
+        };
+      }
+      if (cmd.crit) {
+        return {
+          headline: 'CRITICAL HIT',
+          detail: attacker ? `${attacker} lands a critical hit` : 'Critical hit — extra damage',
+        };
+      }
+      if (opts?.wasHeavy || cmd.heavy) {
         return {
           headline: 'Heavy hit!',
           detail: attacker
@@ -85,11 +103,14 @@ export function updateCalloutAttackContext(
   cmd: AnimationCommand,
   prev: { readonly lastAttackerId: string | null; readonly wasHeavy: boolean },
 ): { readonly lastAttackerId: string | null; readonly wasHeavy: boolean } {
-  if (cmd.kind === 'attack_anim') {
+  if (cmd.kind === 'attack_anim' || cmd.kind === 'attack_tag') {
     return {
       lastAttackerId: cmd.actor,
       wasHeavy: cmd.attack === 'weapon',
     };
+  }
+  if (cmd.kind === 'combat_callout') {
+    return prev;
   }
   if (cmd.kind === 'damage_pop' || cmd.kind === 'dodge_anim' || cmd.kind === 'defeat_anim') {
     return prev;

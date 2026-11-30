@@ -28,4 +28,10 @@ export const ENVIRONMENT_FX_SOURCES = {
     require('../../assets/environment-v001/fx/defeat-dust-01.png') as ImageSourcePropType,
     require('../../assets/environment-v001/fx/defeat-dust-02.png') as ImageSourcePropType,
   ],
+  crit: [
+    require('../../assets/combat-v2-fx-v1.1/fx/crit/crit-00.png') as ImageSourcePropType,
+    require('../../assets/combat-v2-fx-v1.1/fx/crit/crit-01.png') as ImageSourcePropType,
+    require('../../assets/combat-v2-fx-v1.1/fx/crit/crit-02.png') as ImageSourcePropType,
+    require('../../assets/combat-v2-fx-v1.1/fx/crit/crit-03.png') as ImageSourcePropType,
+  ],
 } as const;

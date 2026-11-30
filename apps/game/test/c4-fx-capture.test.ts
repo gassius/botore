@@ -53,6 +53,10 @@ describe('C4 event-driven FX capture holds', () => {
     expect(step.shouldHold).toBe(true);
     state = completeFxCaptureHold(step.next);
 
+    step = noteFxCaptureCue(state, 'crit');
+    expect(step.shouldHold).toBe(true);
+    state = completeFxCaptureHold(step.next);
+
     for (const family of FX_CAPTURE_FAMILIES) {
       expect(state.held.has(family)).toBe(true);
     }

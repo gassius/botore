@@ -14,6 +14,13 @@ import type { MotionPose } from './types';
 /** Sealed replay / combat-v1 attack kind on `attack_selected`. */
 export type SealedAttackKind = 'basic' | 'weapon';
 
+/** combat-v2 `attack_selected.attack` → sealed v1 attack kind for kit clips. */
+export type CombatV2AttackKind = 'quick' | 'hard';
+
+export function sealedAttackFromV2(attack: CombatV2AttackKind): SealedAttackKind {
+  return attack === 'hard' ? 'weapon' : 'basic';
+}
+
 /**
  * Heavy presentation beat within one sealed weapon attack.
  * Compiled into sequential `attack_anim` commands (SFX only on strike).

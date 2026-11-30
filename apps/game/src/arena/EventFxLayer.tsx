@@ -61,6 +61,7 @@ function FxSprite({
 }): React.ReactElement | null {
   const frames = ENVIRONMENT_FX_SOURCES[cue.family];
   const meta = ENVIRONMENT_FX_META[cue.family];
+  const effectiveFrameMs = cue.family === 'crit' ? 30 : frameMs;
   const peak = fxPeakFrameIndex(frames.length);
   const [frameIndex, setFrameIndex] = useState(reducedMotion || paused ? peak : 0);
   const [visible, setVisible] = useState(true);
@@ -89,7 +90,7 @@ function FxSprite({
       const hide = setTimeout(() => {
         completedRef.current = true;
         setVisible(false);
-      }, frameMs * 2);
+      }, effectiveFrameMs * 2);
       return () => clearTimeout(hide);
     }
     setFrameIndex(0);
@@ -103,9 +104,9 @@ function FxSprite({
         return;
       }
       setFrameIndex(i);
-    }, frameMs);
+    }, effectiveFrameMs);
     return () => clearInterval(tick);
-  }, [cue.id, frames.length, frameMs, reducedMotion, paused, peak]);
+  }, [cue.id, frames.length, effectiveFrameMs, reducedMotion, paused, peak]);
 
   if (!visible) return null;
 

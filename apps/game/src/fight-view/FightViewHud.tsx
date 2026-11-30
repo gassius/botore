@@ -29,10 +29,13 @@ export type FightViewHudProps = {
   readonly topInset?: number;
   /** When true, reserve energy bar + status lane (UX-4). v1 stays unchanged. */
   readonly combatV2?: boolean;
+  /** UX-4 AC4: skip TIRED energy-bar pulse when reduced motion is on. */
+  readonly reducedMotion?: boolean;
   readonly testID?: string;
 };
 
 const CHIP_HOLD_MS = 700;
+const TIRED_PULSE_MS = 500;
 
 function useChipTrail(hp: number): number {
   const [chip, setChip] = useState(hp);
@@ -65,11 +68,13 @@ function HudSide({
   side,
   align,
   combatV2,
+  reducedMotion,
   testID,
 }: {
   side: FightViewHudSide;
   align: 'left' | 'right';
   combatV2: boolean;
+  reducedMotion: boolean;
   testID: string;
 }): React.ReactElement {
   const chip = useChipTrail(side.hp);
@@ -81,6 +86,18 @@ function HudSide({
   const energyPct = maxEnergy > 0 ? Math.max(0, Math.min(100, (energy / maxEnergy) * 100)) : 0;
   const tired = side.tired === true || (maxEnergy > 0 && energy * 100 < 30 * maxEnergy);
   const shaken = side.shaken ?? 0;
+  const [tiredPulse, setTiredPulse] = useState(true);
+
+  useEffect(() => {
+    if (!tired || reducedMotion) {
+      setTiredPulse(true);
+      return;
+    }
+    const id = setInterval(() => {
+      setTiredPulse((v) => !v);
+    }, TIRED_PULSE_MS);
+    return () => clearInterval(id);
+  }, [tired, reducedMotion]);
 
   return (
     <View style={[styles.side, right ? styles.sideRight : null]} testID={testID}>
@@ -139,7 +156,7 @@ function HudSide({
                 right ? styles.fillRight : styles.fillLeft,
                 {
                   width: `${energyPct}%`,
-                  backgroundColor: tired ? '#86A8A3' : garageTag.mustard,
+                  backgroundColor: tired ? (tiredPulse ? '#86A8A3' : '#6E918C') : garageTag.mustard,
                 },
               ]}
             />
@@ -175,6 +192,7 @@ export function FightViewHud({
   far,
   topInset = 0,
   combatV2 = false,
+  reducedMotion = false,
   testID = 'fight-view-hud',
 }: FightViewHudProps): React.ReactElement {
   return (
@@ -184,8 +202,20 @@ export function FightViewHud({
       testID={testID}
     >
       <View style={styles.row} pointerEvents="box-none">
-        <HudSide side={near} align="left" combatV2={combatV2} testID={`${testID}-near`} />
-        <HudSide side={far} align="right" combatV2={combatV2} testID={`${testID}-far`} />
+        <HudSide
+          side={near}
+          align="left"
+          combatV2={combatV2}
+          reducedMotion={reducedMotion}
+          testID={`${testID}-near`}
+        />
+        <HudSide
+          side={far}
+          align="right"
+          combatV2={combatV2}
+          reducedMotion={reducedMotion}
+          testID={`${testID}-far`}
+        />
       </View>
       <Text style={[styles.vs, { top: 14 + topInset }]} allowFontScaling testID={`${testID}-vs`}>
         VS

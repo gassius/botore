@@ -350,7 +350,21 @@ export function assembleWorkshopFrame(input: AssembleWorkshopFrameInput): Assemb
     buildWorkshopFrameWorldMatrices(paintId, weaponId, motionPose, input.poseOverride, shapes);
 
   const assets = shapedAssetMap(shapes);
-  const zOverrides = WORKSHOP_FRAME_MANIFEST.weapons[weaponKind]?.z_overrides ?? {};
+  const zOverrides: Record<string, number> = {
+    ...(WORKSHOP_FRAME_MANIFEST.weapons[weaponKind]?.z_overrides ?? {}),
+  };
+  // ENG-5: shield block — near (right) arm under shield face on guard frames.
+  if (
+    weaponKind === 'shield' &&
+    (kitPoseKey.includes('guard') ||
+      kitPoseKey.includes('impact') ||
+      kitPoseKey.includes('block') ||
+      kitPoseKey.includes('absorb'))
+  ) {
+    zOverrides.upper_arm_r = 60;
+    zOverrides.forearm_r = 61;
+    zOverrides.hand_r = 62;
+  }
   const layers: AssembledLayer[] = [];
 
   for (const id of DRAW_PART_IDS) {

@@ -121,6 +121,11 @@ export interface CanonicalReplayPlayerProps {
    * overlay from Ranking). Read once per replay load; `autoPlay` is ignored.
    */
   readonly initialPosition?: 'start' | 'end';
+  /**
+   * Design-capture: seek once after load to this queue fraction (0–1), paused.
+   * Ignored when `initialPosition` is `end`.
+   */
+  readonly initialSeekProgress?: number;
   /** Optional overlay rendered above the arena (HUD / mute / back). */
   readonly arenaOverlay?: React.ReactNode;
   readonly testID?: string;
@@ -162,6 +167,7 @@ export const CanonicalReplayPlayer = forwardRef<
     onCommandApplied,
     onSeeked,
     initialPosition = 'start',
+    initialSeekProgress,
     arenaOverlay,
     testID = 'canonical-replay-player',
   },
@@ -208,6 +214,7 @@ export const CanonicalReplayPlayer = forwardRef<
   const rafRef = useRef<number | null>(null);
   const speedRef = useRef(1);
   const initialPositionRef = useRef(initialPosition);
+  const initialSeekProgressRef = useRef(initialSeekProgress);
   const presentationRef = useRef(presentation);
   presentationRef.current = presentation;
   const perfEnabled = isPerfSampleEnabled();
@@ -354,9 +361,15 @@ export const CanonicalReplayPlayer = forwardRef<
       seekTo(queue.length, false);
       return;
     }
+    const seekProgress = initialSeekProgressRef.current;
+    if (typeof seekProgress === 'number' && Number.isFinite(seekProgress)) {
+      resetPlayback(false);
+      seekTo(commandIndexForProgress(seekProgress, queue.length), false);
+      return;
+    }
     resetPlayback(autoPlay);
     // seekTo is omitted: its identity tracks onSeeked, and only a new replay / queue may reload.
-  }, [autoPlay, resetPlayback, result.replay.checksum]);
+  }, [autoPlay, resetPlayback, result.replay.checksum, seekTo]);
 
   const contact = provisionalContactPoint(placement.near, placement.far);
 
