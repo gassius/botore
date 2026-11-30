@@ -8,7 +8,8 @@ import { garageTag } from '../../garage-tag/tokens';
 export const CREATE_BOT_LAYOUT = {
   /** Hero panel (pt). */
   heroWidth: 334,
-  heroHeight: 168,
+  /** Slightly under sign-off 168 so steppers + secondaries + helper clear the CTA. */
+  heroHeight: 148,
   /**
    * BotAssembler `size` so ~148 dp of art is visible (~68% of the box).
    * Floor: max(140, 0.28×390) = 140; sign-off exceeds at 148.

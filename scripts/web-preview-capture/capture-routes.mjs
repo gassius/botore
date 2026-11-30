@@ -74,6 +74,8 @@ const SCENARIO_READY_TEST_IDS = {
   'Customise:priced': 'customise-price-paint-hazard',
   'Stable:retune': 'retune-prompt',
   'CreateBot:build': 'create-bot-build',
+  'CreateBot:step1-points-left': 'create-bot-build-points-left',
+  'CreateBot:step2-weapon': 'create-bot-stats-panel',
   'Replay:hud-v2': 'fight-view-hud-near-energy',
   'Replay:combat-v2-18': 'fight-view-arena',
   'Replay:combat-v2-shield-block': 'fight-view-arena',
@@ -270,6 +272,12 @@ function captureUrlForRoute(base, route, scenario = null) {
   }
   if (route === 'CreateBot' && scenario === 'build') {
     q.set('home', 'build');
+  }
+  if (route === 'CreateBot' && scenario === 'step1-points-left') {
+    q.set('home', 'points-left');
+  }
+  if (route === 'CreateBot' && scenario === 'step2-weapon') {
+    q.set('home', 'step2-weapon');
   }
   if (route === 'Replay' && scenario === 'hud-v2') {
     q.set('home', 'hud-v2');

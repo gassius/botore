@@ -18,6 +18,7 @@ import {
   STOCK_FRAME_LEAN_COPY,
   type FramePartIds,
 } from './derivePreview';
+import { PROOF_WEAPONS } from '../garage/loadout/proofCatalogue';
 import { ATTR_FACEOFF, ATTR_FULL, CORE_ORDER, SEC_ORDER } from './statLabels';
 
 export type BuildSteppersProps = {
@@ -80,8 +81,11 @@ export function BuildSteppers({
     onChangeFree({ ...free, [key]: free[key] + delta });
   };
 
+  const create = mode === 'create';
+  const weaponLabel = PROOF_WEAPONS.find((w) => w.partId === weaponId)?.label ?? 'Sword';
+
   return (
-    <View style={styles.root} testID={testID}>
+    <View style={[styles.root, create ? styles.rootCreate : null]} testID={testID}>
       <View style={styles.stepHeader}>
         <Text style={styles.stepLabel} allowFontScaling>
           {mode === 'retune' ? 'RETUNE' : 'BUILD'}
@@ -97,11 +101,14 @@ export function BuildSteppers({
         </View>
       </View>
 
-      <Text style={styles.leanCopy} allowFontScaling numberOfLines={2}>
-        {mode === 'create' ? 'grey = frame · gold = yours' : frameLeanCopy}
+      <Text style={styles.leanCopy} allowFontScaling numberOfLines={1}>
+        {create ? 'grey = frame · gold = yours' : frameLeanCopy}
       </Text>
 
-      <View style={styles.presets} testID={`${testID}-presets`}>
+      <View
+        style={[styles.presets, create ? styles.presetsCreate : null]}
+        testID={`${testID}-presets`}
+      >
         {BUILD_PRESETS.map((p) => {
           const selected = activePreset === p.id;
           return (
@@ -111,12 +118,19 @@ export function BuildSteppers({
               accessibilityState={{ selected }}
               accessibilityLabel={p.label}
               onPress={() => onChangeFree({ ...p.free })}
-              style={[styles.preset, selected ? styles.presetOn : null]}
+              style={[
+                styles.preset,
+                create ? styles.presetCreate : null,
+                selected ? styles.presetOn : null,
+              ]}
               testID={`${testID}-preset-${p.id}`}
             >
               <Text
                 style={[styles.presetText, selected ? styles.presetTextOn : null]}
                 allowFontScaling={false}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
               >
                 {p.label}
               </Text>
@@ -125,13 +139,13 @@ export function BuildSteppers({
         })}
       </View>
 
-      <View style={styles.steppers}>
+      <View style={[styles.steppers, create ? styles.steppersCreate : null]}>
         {CORE_ORDER.map((key) => {
           const gate = budgetStepperState({ free, frame: frameLean, key });
           return (
             <View
               key={key}
-              style={styles.stepperRow}
+              style={[styles.stepperRow, create ? styles.stepperRowCreate : null]}
               accessibilityLabel={`${ATTR_FULL[key]}, ${gate.total} of 10, ${gate.free} free points, ${gate.frame} from frame. Decrement button ${gate.canDecrement ? 'enabled' : 'disabled'}. Increment button ${gate.canIncrement ? 'enabled' : 'disabled'}.`}
               testID={`${testID}-row-${key}`}
             >
@@ -179,8 +193,8 @@ export function BuildSteppers({
         })}
       </View>
 
-      <Text style={styles.secTitle} allowFontScaling>
-        {mode === 'create' ? 'SECONDARIES with Sword · change it on the next step' : 'SECONDARIES'}
+      <Text style={[styles.secTitle, create ? styles.secTitleCreate : null]} allowFontScaling>
+        {create ? `SECONDARIES with ${weaponLabel} · change it on the next step` : 'SECONDARIES'}
       </Text>
       <View style={styles.secGrid} testID={`${testID}-secondaries`}>
         {SEC_ORDER.map((id) => {
@@ -189,20 +203,36 @@ export function BuildSteppers({
           const changed = typeof prev === 'number' && prev !== value;
           const up = changed && value > (prev as number);
           return (
-            <View key={id} style={styles.secCell} testID={`${testID}-sec-${id}`}>
-              <Text style={styles.secLabel} allowFontScaling maxFontSizeMultiplier={1.2}>
+            <View
+              key={id}
+              style={[styles.secCell, create ? styles.secCellCreate : null]}
+              testID={`${testID}-sec-${id}`}
+            >
+              <Text
+                style={[styles.secLabel, create ? styles.secLabelCreate : null]}
+                allowFontScaling
+                maxFontSizeMultiplier={1.2}
+              >
                 {ATTR_FACEOFF[id]}
               </Text>
               {changed ? (
                 <Text
-                  style={[styles.secDelta, { color: up ? garageTag.gain : garageTag.loss }]}
+                  style={[
+                    styles.secDelta,
+                    create ? styles.secDeltaCreate : null,
+                    { color: up ? garageTag.gain : garageTag.loss },
+                  ]}
                   allowFontScaling
                   maxFontSizeMultiplier={1.2}
                 >
                   {prev} → {value}
                 </Text>
               ) : (
-                <Text style={styles.secValue} allowFontScaling maxFontSizeMultiplier={1.2}>
+                <Text
+                  style={[styles.secValue, create ? styles.secValueCreate : null]}
+                  allowFontScaling
+                  maxFontSizeMultiplier={1.2}
+                >
                   {value}
                 </Text>
               )}
@@ -223,6 +253,11 @@ const styles = StyleSheet.create({
   root: {
     width: '100%',
     gap: 8,
+  },
+  /** 1amjtrf0x3m D1: compress so name+build+secondaries fit 390×844 without scroll. */
+  rootCreate: {
+    gap: 4,
+    flexShrink: 1,
   },
   stepHeader: {
     flexDirection: 'row',
@@ -264,6 +299,13 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 6,
   },
+  /** One row of five × 62×36 + 6pt gaps = 334 (no wrap). */
+  presetsCreate: {
+    flexWrap: 'nowrap',
+    width: 5 * 62 + 4 * 6,
+    alignSelf: 'center',
+    gap: 6,
+  },
   preset: {
     minWidth: 62,
     minHeight: 36,
@@ -274,6 +316,15 @@ const styles = StyleSheet.create({
     backgroundColor: garageTag.white,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  presetCreate: {
+    width: 62,
+    height: 36,
+    minWidth: 62,
+    minHeight: 36,
+    paddingHorizontal: 2,
+    flexShrink: 0,
+    flexGrow: 0,
   },
   presetOn: {
     backgroundColor: garageTag.mustard,
@@ -289,11 +340,18 @@ const styles = StyleSheet.create({
   steppers: {
     gap: 6,
   },
+  steppersCreate: {
+    gap: 2,
+  },
   stepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 50,
     gap: 8,
+  },
+  stepperRowCreate: {
+    minHeight: 44,
+    gap: 6,
   },
   stepBtn: {
     width: 44,
@@ -356,6 +414,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
     color: garageTag.labelInk,
   },
+  secTitleCreate: {
+    marginTop: 2,
+    fontSize: 12,
+  },
   secGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -372,10 +434,18 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     justifyContent: 'center',
   },
+  secCellCreate: {
+    minHeight: 40,
+    paddingVertical: 2,
+  },
   secLabel: {
     fontWeight: '800',
     fontSize: garageTag.type.label,
     color: garageTag.labelInk,
+  },
+  /** Create-bot sign-off floors (12/16); labelInk for AA. */
+  secLabelCreate: {
+    fontSize: 12,
   },
   secValue: {
     fontWeight: '800',
@@ -383,9 +453,15 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     color: garageTag.graphite,
   },
+  secValueCreate: {
+    fontSize: 16,
+  },
   secDelta: {
     fontWeight: '700',
     fontSize: garageTag.type.label,
     fontVariant: ['tabular-nums'],
+  },
+  secDeltaCreate: {
+    fontSize: 12,
   },
 });

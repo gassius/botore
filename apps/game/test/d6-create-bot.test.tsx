@@ -100,7 +100,12 @@ vi.mock('../src/design-capture', () => ({
 }));
 
 const suggestBotName = vi.fn(async () => 'Rust Baron');
-const createOwnedBot = vi.fn(async () => ({ ok: true as const, characterId: 'player-dev-2' }));
+type CreateOwnedBotMockResult =
+  { ok: true; characterId: string } | { ok: false; code: string; message: string };
+const createOwnedBot = vi.fn(async (): Promise<CreateOwnedBotMockResult> => ({
+  ok: true,
+  characterId: 'player-dev-2',
+}));
 const onCreated = vi.fn();
 const onBack = vi.fn();
 
@@ -416,10 +421,114 @@ describe('D6 / 1amjtrf0x3m Create Bot view', () => {
     });
 
     expect(findByTestId(renderer!, 'create-bot-error').props.children).toContain(
-      'Could not create bot',
+      'Connection problem',
     );
     expect(findByTestId(renderer!, 'create-bot-submit').props.busy).toBe(false);
     expect(onCreated).not.toHaveBeenCalled();
+  });
+
+  it('keeps Look step on non-name createOwnedBot failure (B1)', async () => {
+    createOwnedBot.mockResolvedValueOnce({
+      ok: false,
+      code: 'network_error',
+      message: 'Connection problem. Try again.',
+    });
+
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <SafeAreaProvider>
+          <CreateBotScreen onCreated={onCreated} onBack={onBack} />
+        </SafeAreaProvider>,
+      );
+    });
+    await goToLookStep();
+
+    await act(async () => {
+      findByTestId(renderer!, 'create-bot-submit').props.onPress();
+    });
+
+    expect(findByTestId(renderer!, 'create-bot-look-tabs')).toBeTruthy();
+    expect(findByTestId(renderer!, 'create-bot-error').props.children).toBe(
+      'Connection problem. Try again.',
+    );
+    expect(String(findByTestId(renderer!, 'create-bot-error').props.children)).not.toContain(
+      'Pick another name',
+    );
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+
+  it('returns to Step 1 only for name_taken (B1)', async () => {
+    createOwnedBot.mockResolvedValueOnce({
+      ok: false,
+      code: 'name_taken',
+      message: 'You already have a bot with that name',
+    });
+
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <SafeAreaProvider>
+          <CreateBotScreen onCreated={onCreated} onBack={onBack} />
+        </SafeAreaProvider>,
+      );
+    });
+    await goToLookStep();
+
+    await act(async () => {
+      findByTestId(renderer!, 'create-bot-submit').props.onPress();
+    });
+
+    expect(tryFindByTestId(renderer!, 'create-bot-look-tabs')).toBeNull();
+    expect(findByTestId(renderer!, 'create-bot-build')).toBeTruthy();
+    expect(findByTestId(renderer!, 'create-bot-error').props.children).toBe('Pick another name');
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+
+  it('mounts stats panel and solids-only paint on Look (B2/M1)', async () => {
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <SafeAreaProvider>
+          <CreateBotScreen onCreated={onCreated} onBack={onBack} />
+        </SafeAreaProvider>,
+      );
+    });
+    await goToLookStep();
+
+    expect(findByTestId(renderer!, 'create-bot-stats-panel')).toBeTruthy();
+    const picker = findByTestId(renderer!, 'create-bot-look-picker');
+    const cards = picker.props.cards as Array<{ id: string }>;
+    expect(cards.some((c) => c.id === 'paint-hazard')).toBe(false);
+    expect(cards.some((c) => c.id === 'paint-racing')).toBe(false);
+    expect(cards.some((c) => c.id === 'paint-cobalt')).toBe(true);
+  });
+
+  it('disables Look back while Creating (M3)', async () => {
+    let resolveCreate!: (v: { ok: true; characterId: string }) => void;
+    createOwnedBot.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve;
+        }),
+    );
+
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <SafeAreaProvider>
+          <CreateBotScreen onCreated={onCreated} onBack={onBack} />
+        </SafeAreaProvider>,
+      );
+    });
+    await goToLookStep();
+
+    await act(async () => {
+      findByTestId(renderer!, 'create-bot-submit').props.onPress();
+    });
+
+    expect(findByTestId(renderer!, 'create-bot-look-back').props.disabled).toBe(true);
+    expect(findByTestId(renderer!, 'create-bot-submit').props.busy).toBe(true);
+
+    await act(async () => {
+      resolveCreate({ ok: true, characterId: 'player-dev-2' });
+    });
   });
 
   it('latches double-tap on Create bot', async () => {

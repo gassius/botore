@@ -25,12 +25,17 @@ import { CreateBotProgress, type CreateBotStepId } from '../create-bot/CreateBot
 import { CREATE_BOT_LAYOUT } from '../create-bot/createBotLayout';
 import { CustomiseScreen } from './CustomiseScreen';
 
+/** Only these codes bounce the player to Step 1 with “Pick another name”. */
+const NAME_CONFLICT_CODES = new Set(['invalid_display_name', 'name_taken']);
+
 /**
  * D6 / 1amjtrf0x3m Create Bot — Step 1 name+build, Step 2 Customise create mode.
  */
 export function CreateBotScreen(props: {
   onCreated: () => void;
   onBack: () => void;
+  /** CreateBotSlot wires Android hardware back to the two-step goBack. */
+  bindBackHandler?: (handler: () => void) => void;
 }): React.ReactElement {
   const { ownedBots, botCap, suggestBotName, createOwnedBot } = useGarageSession();
   const { muted, musicEnabled, effectsEnabled } = useFirstRun();
@@ -72,14 +77,28 @@ export function CreateBotScreen(props: {
     };
   }, []);
 
-  // Design-capture CreateBot:build — stay on name+build with a name filled.
+  // Design-capture CreateBot scenarios (build / points-left / step2-weapon).
   useEffect(() => {
     if (!isDesignCaptureEnabled()) return;
-    if (peekCaptureIntent().homeScenario !== 'build') return;
     if (showAtCap) return;
+    const home = peekCaptureIntent().homeScenario;
+    if (home !== 'build' && home !== 'points-left' && home !== 'step2-weapon') return;
     if (!trimmed) {
       setName('Chispa');
       setNameReady(true);
+    }
+    if (home === 'points-left') {
+      // 3 points left → NEXT disabled as SPEND ALL 6 POINTS.
+      setFreePoints({ str: 2, spd: 1, agi: 0, sta: 0 });
+      setStep('nameBuild');
+      return;
+    }
+    if (home === 'step2-weapon') {
+      setFreePoints({ ...DEFAULT_FREE_POINTS });
+      setWeaponId('weapon-sword');
+      setPaintId('paint-cobalt');
+      setStep('look');
+      return;
     }
     setStep('nameBuild');
   }, [showAtCap, trimmed]);
@@ -140,18 +159,21 @@ export function CreateBotScreen(props: {
       });
       if (!result.ok) {
         uiAudio.playCue('uiError');
-        if (mountedRef.current) {
-          // Server-rejected names return to Step 1 with Pick another name.
+        if (!mountedRef.current) return;
+        // Only name conflicts return to Step 1; everything else stays on Look.
+        if (NAME_CONFLICT_CODES.has(result.code)) {
           setStep('nameBuild');
           setError('Pick another name');
+        } else {
+          setError(result.message);
         }
         return;
       }
       createdLatch.current = true;
-      props.onCreated();
+      if (mountedRef.current) props.onCreated();
     } catch {
       uiAudio.playCue('uiError');
-      if (mountedRef.current) setError('Could not create bot. Try again.');
+      if (mountedRef.current) setError('Connection problem. Try again.');
     } finally {
       createInFlight.current = false;
       if (mountedRef.current) setBusy(false);
@@ -159,13 +181,20 @@ export function CreateBotScreen(props: {
   }, [canCreate, createOwnedBot, freePoints, paintId, props, trimmed, uiAudio, weaponId]);
 
   const goBack = useCallback(() => {
+    // Ignore back while create is in flight (spec + M3).
+    if (busy || createInFlight.current) return;
     uiAudio.playCue('uiBack');
     if (step === 'look') {
       setStep('nameBuild');
       return;
     }
     props.onBack();
-  }, [props, step, uiAudio]);
+  }, [busy, props, step, uiAudio]);
+
+  const bindBackHandler = props.bindBackHandler;
+  useEffect(() => {
+    bindBackHandler?.(goBack);
+  }, [bindBackHandler, goBack]);
 
   if (showAtCap) {
     return (
@@ -234,6 +263,7 @@ export function CreateBotScreen(props: {
           <CreateBotProgress
             step="look"
             onSelectStep={(s) => {
+              if (busy) return;
               if (s === 'nameBuild') {
                 uiAudio.playCue('uiBack');
                 setStep('nameBuild');
@@ -255,9 +285,6 @@ export function CreateBotScreen(props: {
       scroll={false}
       footer={
         <View style={styles.footer}>
-          <Text style={styles.helper} allowFontScaling testID="create-bot-helper">
-            Bot {nextSlot} of {cap} · your 6 points lock when the bot is created
-          </Text>
           <PrimaryButton
             label={primaryLabel}
             onPress={() => {
@@ -324,7 +351,7 @@ export function CreateBotScreen(props: {
                 accessibilityLabel="Loading name"
               />
             ) : (
-              <View>
+              <View style={styles.nameFieldCol}>
                 <TextInput
                   value={name}
                   onChangeText={(v) => {
@@ -376,6 +403,15 @@ export function CreateBotScreen(props: {
           testID="create-bot-build"
         />
 
+        {/* Capture ready signal for CreateBot:step1-points-left */}
+        {left > 0 ? (
+          <View testID="create-bot-build-points-left" style={styles.captureProbe} />
+        ) : null}
+
+        <Text style={styles.helper} allowFontScaling testID="create-bot-helper">
+          Bot {nextSlot} of {cap} · your 6 points lock when the bot is created
+        </Text>
+
         {error ? (
           <Text
             style={styles.error}
@@ -395,7 +431,7 @@ export function CreateBotScreen(props: {
 const styles = StyleSheet.create({
   form: {
     flex: 1,
-    gap: 10,
+    gap: 6,
     minHeight: 0,
   },
   hero: {
@@ -404,22 +440,24 @@ const styles = StyleSheet.create({
     height: CREATE_BOT_LAYOUT.heroHeight,
     alignSelf: 'center',
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
     borderWidth: garageTag.outline,
     borderColor: garageTag.graphite,
     borderRadius: garageTag.cutCorner,
     backgroundColor: garageTag.paper,
     overflow: 'hidden',
-    padding: 8,
+    padding: 6,
+    flexShrink: 0,
   },
   spriteBox: {
-    width: CREATE_BOT_LAYOUT.spriteBox * 0.68 + 16,
+    width: 110,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   nameCol: {
     flex: 1,
-    gap: 6,
+    gap: 4,
     justifyContent: 'center',
   },
   sectionLabel: {
@@ -432,9 +470,13 @@ const styles = StyleSheet.create({
   nameLoading: {
     height: CREATE_BOT_LAYOUT.nameInputHeight,
   },
-  nameInput: {
+  nameFieldCol: {
     width: '100%',
     maxWidth: CREATE_BOT_LAYOUT.nameInputWidth,
+    gap: 2,
+  },
+  nameInput: {
+    width: '100%',
     minHeight: CREATE_BOT_LAYOUT.nameInputHeight,
     borderWidth: 3,
     borderColor: garageTag.graphite,
@@ -449,10 +491,9 @@ const styles = StyleSheet.create({
   nameInputError: {
     borderColor: garageTag.error,
   },
+  /** W1: under the field, right-aligned — not inside the input. */
   nameCounter: {
-    position: 'absolute',
-    right: 8,
-    bottom: 6,
+    alignSelf: 'flex-end',
     fontWeight: '700',
     fontSize: garageTag.type.label,
     color: garageTag.labelInk,
@@ -479,7 +520,7 @@ const styles = StyleSheet.create({
     color: garageTag.error,
   },
   footer: {
-    gap: 8,
+    gap: 0,
   },
   primary: {
     minHeight: CREATE_BOT_LAYOUT.primaryHeight,
@@ -489,6 +530,11 @@ const styles = StyleSheet.create({
     fontSize: garageTag.type.label,
     fontWeight: '600',
     color: garageTag.labelInk,
+    flexShrink: 0,
+  },
+  captureProbe: {
+    width: 0,
+    height: 0,
   },
   error: {
     marginTop: 4,

@@ -99,7 +99,7 @@ export type GarageSessionContextValue = {
     paint: string;
     weapon: string;
     freePoints?: { str: number; spd: number; agi: number; sta: number };
-  }) => Promise<{ ok: true; characterId: string } | { ok: false; message: string }>;
+  }) => Promise<{ ok: true; characterId: string } | { ok: false; code: string; message: string }>;
   retuneOwnedBot: (input: {
     characterId: string;
     freePoints?: { str: number; spd: number; agi: number; sta: number } | null;
@@ -672,14 +672,22 @@ export function GarageSessionProvider(props: {
       createOwnedBot: async (input) => {
         const current = await auth.getSession();
         if (!current) {
-          return { ok: false as const, message: 'Session expired. Sign in again.' };
+          return {
+            ok: false as const,
+            code: 'unauthenticated',
+            message: 'Session expired. Sign in again.',
+          };
         }
         const created = await loadouts.createOwnedBot({
           ...input,
           accessToken: current.accessToken,
         });
         if (!created.ok) {
-          return { ok: false as const, message: created.message };
+          return {
+            ok: false as const,
+            code: created.code,
+            message: created.message,
+          };
         }
         setBooting(true);
         await hydrate();

@@ -35,7 +35,8 @@ import {
   clampBotNameDraft,
 } from '../customise/botNameInput';
 import type { CoreAttributes, SecondaryAttributes } from '@botore/domain';
-import { CustomiseStatsPanel } from '../../attributes';
+import { CustomiseStatsPanel, DEFAULT_FREE_POINTS, previewFighterV2 } from '../../attributes';
+import { peekCaptureIntent } from '../../design-capture/captureIntentState';
 import {
   CUSTOMISE_BOT_SIZE,
   CUSTOMISE_SLOTS,
@@ -57,6 +58,7 @@ import {
   paintUiAlias,
   weaponUiAlias,
 } from '../loadout/proofCatalogue';
+import { resolvePaintVisual } from '../../assembler/paints';
 import { useGarageSession } from '../LoadoutSessionContext';
 
 export type CustomiseCreateDraft = {
@@ -130,6 +132,8 @@ export function CustomiseScreen(props: {
   const lastCaptureScenario = useRef<string | null>(null);
   const captureEquipArmed = useRef(false);
   const captureEquipHold = useRef(false);
+  /** Create Look: freeze entry weapon so pending picks show a delta (B2). */
+  const [createEquippedWeaponId] = useState(() => props.createDraft?.weaponId ?? 'weapon-sword');
   /** Design-capture: remount strip at a whole snap stop (hazard / unlocked weapons). */
   const [capturePickerIndex, setCapturePickerIndex] = useState(0);
   const preview = loadout.pendingLoadout;
@@ -571,46 +575,33 @@ export function CustomiseScreen(props: {
   if (createMode && draft) {
     const createPaintAlias = paintUiAlias(draft.paintId);
     const createWeaponAlias = weaponUiAlias(draft.weaponId);
-    const createPaintCards = buildPaintPickerCards(createPaintAlias);
+    // M1: solids only — Hazard / Racing stay Customise-only.
+    const createPaintCards = buildPaintPickerCards(createPaintAlias).filter((card) => {
+      const paint = PROOF_PAINTS.find((p) => p.partId === card.id);
+      return paint != null && resolvePaintVisual(paint.uiAlias).kind === 'solid';
+    });
     const createWeaponCards = buildWeaponPickerCards(createWeaponAlias);
-    const createTab: 'paint' | 'weapon' = tab === 'weapon' ? 'weapon' : 'paint';
+    const forceWeaponTab =
+      isDesignCaptureEnabled() && peekCaptureIntent().homeScenario === 'step2-weapon';
+    const createTab: 'paint' | 'weapon' = forceWeaponTab || tab === 'weapon' ? 'weapon' : 'paint';
     const createCards = createTab === 'paint' ? createPaintCards : createWeaponCards;
-    const createOwned = createTab === 'paint' ? PROOF_PAINTS.length : PROOF_WEAPONS.length;
+    const createOwned = createTab === 'paint' ? createPaintCards.length : PROOF_WEAPONS.length;
     const createSlotLabel = createTab === 'paint' ? 'Starting paint' : 'Starting weapon';
     const createDisplay = playerFacingDisplayName(draft.displayName || 'Bot');
+    const createBusy = draft.busy === true;
+    // Baseline weapon frozen on Look mount; pending = current pick (B2).
+    const createBaseSnap = previewFighterV2({
+      free: draft.freePoints ?? DEFAULT_FREE_POINTS,
+      equipment: { weapon: createEquippedWeaponId, arms: 'arms-stock' },
+    });
+    const createWeaponLabel =
+      PROOF_WEAPONS.find((w) => w.partId === createEquippedWeaponId)?.label ?? 'Weapon';
     return (
       <ScreenChrome
         testID="slot-create-bot"
         scroll={false}
         footer={
           <View style={styles.footerCol} testID="create-bot-look-footer">
-            {draft.helperText ? (
-              <Text style={styles.createHelper} allowFontScaling testID="create-bot-helper">
-                {draft.helperText}
-              </Text>
-            ) : null}
-            <View style={styles.actions} testID="create-bot-look-actions">
-              <SecondaryButton
-                label="Back"
-                onPress={() => {
-                  uiAudio.playCue('uiBack');
-                  props.onBack();
-                }}
-                style={styles.discard}
-                testID="create-bot-look-back"
-              />
-              <PrimaryButton
-                label={draft.busy ? 'Creating…' : 'Create bot'}
-                onPress={() => {
-                  draft.onCreate();
-                }}
-                disabled={draft.busy === true || createDisplay.trim().length === 0}
-                onDisabledPress={() => uiAudio.playCue('uiError')}
-                busy={draft.busy === true}
-                style={styles.equip}
-                testID="create-bot-submit"
-              />
-            </View>
             {draft.error ? (
               <Text
                 style={styles.createError}
@@ -621,16 +612,50 @@ export function CustomiseScreen(props: {
                 {draft.error}
               </Text>
             ) : null}
+            {draft.helperText ? (
+              <Text style={styles.createHelper} allowFontScaling testID="create-bot-helper">
+                {draft.helperText}
+              </Text>
+            ) : null}
+            <View style={styles.actions} testID="create-bot-look-actions">
+              <SecondaryButton
+                label="Back"
+                onPress={() => {
+                  if (createBusy) return;
+                  uiAudio.playCue('uiBack');
+                  props.onBack();
+                }}
+                disabled={createBusy}
+                onDisabledPress={() => uiAudio.playCue('uiError')}
+                style={styles.discard}
+                testID="create-bot-look-back"
+              />
+              <PrimaryButton
+                label={createBusy ? 'Creating…' : 'Create bot'}
+                onPress={() => {
+                  draft.onCreate();
+                }}
+                disabled={createBusy || createDisplay.trim().length === 0}
+                onDisabledPress={() => uiAudio.playCue('uiError')}
+                busy={createBusy}
+                style={styles.equip}
+                testID="create-bot-submit"
+              />
+            </View>
           </View>
         }
       >
         <View style={styles.body} testID="create-bot-look-body">
           <ScreenHeader
             title="Create Bot"
-            onBack={() => {
-              uiAudio.playCue('uiBack');
-              props.onBack();
-            }}
+            {...(createBusy
+              ? {}
+              : {
+                  onBack: () => {
+                    uiAudio.playCue('uiBack');
+                    props.onBack();
+                  },
+                })}
             right={<CoinBalance testID="create-bot-coin-balance" />}
             testID="create-bot-header"
           />
@@ -691,6 +716,20 @@ export function CustomiseScreen(props: {
                 </Text>
               </Pressable>
             </View>
+          </View>
+
+          {/* B2: local draft snapshot — no getFighterAttributes on an owned bot. */}
+          <View style={{ height: CUSTOMISE_STATS_PANEL_HEIGHT }}>
+            <CustomiseStatsPanel
+              mode="secondaries"
+              baseCore={createBaseSnap.core}
+              baseSec={createBaseSnap.sec}
+              equippedPartId={createEquippedWeaponId}
+              pendingPartId={draft.weaponId}
+              equippedPartLabel={createWeaponLabel}
+              slotKind="weapon"
+              testID="create-bot-stats-panel"
+            />
           </View>
 
           <TabBar

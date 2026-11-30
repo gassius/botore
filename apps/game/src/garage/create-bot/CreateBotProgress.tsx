@@ -88,8 +88,10 @@ const styles = StyleSheet.create({
   segDone: {
     backgroundColor: garageTag.white,
   },
+  /** Spec: upcoming = paper fill, no border (M1). */
   segUpcoming: {
     backgroundColor: garageTag.paper,
+    borderWidth: 0,
   },
   label: {
     fontWeight: '800',
