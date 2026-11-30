@@ -2,9 +2,12 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { resolvePaintVisual } from '../src/assembler/paints';
 import { resetCaptureIntentForTests } from '../src/design-capture/captureIntentState';
 import { CREATE_BOT_LAYOUT } from '../src/garage/create-bot/createBotLayout';
 import { CUSTOMISE_BOT_SIZE } from '../src/garage/customise/customiseSlots';
+import { PROOF_PAINTS, PROOF_WEAPONS } from '../src/garage/loadout/proofCatalogue';
+import { CUSTOMISE_CAROUSEL } from '../src/garage-tag/snap/snapMetrics';
 import { garageTag } from '../src/garage-tag/tokens';
 
 const ROOT = process.cwd();
