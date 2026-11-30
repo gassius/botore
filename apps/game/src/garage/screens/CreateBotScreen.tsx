@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTrialUiAudio } from '../../audio/useTrialUiAudio';
 import { BotAssemblerSlot } from '../../bot/BotAssemblerSlot';
@@ -6,15 +6,7 @@ import { CoinBalance } from '../../coins';
 import { peekCaptureIntent } from '../../design-capture/captureIntentState';
 import { isDesignCaptureEnabled } from '../../design-capture';
 import { useFirstRun } from '../../first-run/FirstRunContext';
-import {
-  PartPickerStrip,
-  PrimaryButton,
-  ScreenChrome,
-  ScreenHeader,
-  garageTag,
-  type PartPickerCard,
-} from '../../garage-tag';
-import { resolvePaintVisual } from '../../assembler/paints';
+import { PrimaryButton, ScreenChrome, ScreenHeader, garageTag } from '../../garage-tag';
 import { useGarageSession } from '../LoadoutSessionContext';
 import {
   BOT_DISPLAY_NAME_MAX_LEN,
@@ -29,42 +21,12 @@ import {
   pointsLeft,
   previewFighterV2,
 } from '../../attributes';
-import { PROOF_PAINTS, PROOF_WEAPONS } from '../loadout/proofCatalogue';
+import { CreateBotProgress, type CreateBotStepId } from '../create-bot/CreateBotProgress';
+import { CREATE_BOT_LAYOUT } from '../create-bot/createBotLayout';
+import { CustomiseScreen } from './CustomiseScreen';
 
 /**
- * Art (0bdf0a5): 250pt preview overflowed the phone frame — STARTING WEAPON
- * heading showed with Create flush under it and no weapon tiles (catalogue is
- * fine; layout clipped the strip). Shrink preview + tighten form gaps so paint
- * and weapon strips both sit fully above the footer at rest.
- */
-const PREVIEW_HEIGHT = 140;
-const BOT_SIZE = 120;
-
-/** D6 starting paints — solids only (A4); hazard/racing stay Customise-only. */
-function solidPaintCards(selectedPartId: string): PartPickerCard[] {
-  return PROOF_PAINTS.filter((p) => resolvePaintVisual(p.uiAlias).kind === 'solid').map(
-    (paint) => ({
-      id: paint.partId,
-      label: paint.label,
-      selected: selectedPartId === paint.partId,
-      paintColor: resolvePaintVisual(paint.uiAlias).armourColor,
-      paintAlias: paint.uiAlias,
-    }),
-  );
-}
-
-function weaponCards(selectedPartId: string): PartPickerCard[] {
-  return PROOF_WEAPONS.map((weapon) => ({
-    id: weapon.partId,
-    label: weapon.label,
-    selected: selectedPartId === weapon.partId,
-    weaponGlyph: weapon.uiAlias,
-  }));
-}
-
-/**
- * D6 Create Bot — preview, editable random name + dice, paint/weapon snap
- * carousels, Create → active → Ludus.
+ * D6 / 1amjtrf0x3m Create Bot — Step 1 name+build, Step 2 Customise create mode.
  */
 export function CreateBotScreen(props: {
   onCreated: () => void;
@@ -80,10 +42,10 @@ export function CreateBotScreen(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nameReady, setNameReady] = useState(false);
-  /** UX-3: step 1 identity → step 2 Build. */
-  const [step, setStep] = useState<'identity' | 'build'>('identity');
+  const [step, setStep] = useState<CreateBotStepId>('nameBuild');
   const [freePoints, setFreePoints] = useState<CoreAttributes>({ ...DEFAULT_FREE_POINTS });
   const [prevSec, setPrevSec] = useState<SecondaryAttributes | null>(null);
+  const [nameEmptyAttempt, setNameEmptyAttempt] = useState(false);
 
   const createInFlight = useRef(false);
   const createdLatch = useRef(false);
@@ -93,26 +55,15 @@ export function CreateBotScreen(props: {
   const cap = botCap > 0 ? botCap : 3;
   const nextSlot = ownedCount + 1;
   const atCap = ownedCount >= cap;
-  /** Design-capture still: `home=at-cap` forces the blocked Ludus-full copy. */
   const forceAtCapCapture =
     isDesignCaptureEnabled() && peekCaptureIntent().homeScenario === 'at-cap';
   const showAtCap = (atCap || forceAtCapCapture) && !busy && !createdLatch.current;
   const trimmed = name.trim();
-  const canNext =
-    !atCap && !busy && trimmed.length > 0 && trimmed.length <= BOT_DISPLAY_NAME_MAX_LEN;
-  const canCreate =
-    canNext && step === 'build' && isValidFreePoints(freePoints) && pointsLeft(freePoints) === 0;
-
-  const paints = useMemo(() => solidPaintCards(paintId), [paintId]);
-  const weapons = useMemo(() => weaponCards(weaponId), [weaponId]);
-  const paintInitial = Math.max(
-    0,
-    paints.findIndex((p) => p.id === paintId),
-  );
-  const weaponInitial = Math.max(
-    0,
-    weapons.findIndex((w) => w.id === weaponId),
-  );
+  const nameOk = trimmed.length > 0 && trimmed.length <= BOT_DISPLAY_NAME_MAX_LEN;
+  const pointsOk = isValidFreePoints(freePoints) && pointsLeft(freePoints) === 0;
+  const left = pointsLeft(freePoints);
+  const canAdvanceToLook = !atCap && !busy && nameOk && pointsOk;
+  const canCreate = canAdvanceToLook && step === 'look';
 
   useEffect(() => {
     mountedRef.current = true;
@@ -121,7 +72,7 @@ export function CreateBotScreen(props: {
     };
   }, []);
 
-  // Design-capture CreateBot:build — jump to Build presets once a name exists.
+  // Design-capture CreateBot:build — stay on name+build with a name filled.
   useEffect(() => {
     if (!isDesignCaptureEnabled()) return;
     if (peekCaptureIntent().homeScenario !== 'build') return;
@@ -129,9 +80,8 @@ export function CreateBotScreen(props: {
     if (!trimmed) {
       setName('Chispa');
       setNameReady(true);
-      return;
     }
-    setStep('build');
+    setStep('nameBuild');
   }, [showAtCap, trimmed]);
 
   const rollName = useCallback(async () => {
@@ -141,6 +91,7 @@ export function CreateBotScreen(props: {
       if (suggested) {
         setName(clampBotNameDraft(suggested));
         setError(null);
+        setNameEmptyAttempt(false);
         return;
       }
       setName('Rust Baron');
@@ -189,7 +140,11 @@ export function CreateBotScreen(props: {
       });
       if (!result.ok) {
         uiAudio.playCue('uiError');
-        if (mountedRef.current) setError(result.message);
+        if (mountedRef.current) {
+          // Server-rejected names return to Step 1 with Pick another name.
+          setStep('nameBuild');
+          setError('Pick another name');
+        }
         return;
       }
       createdLatch.current = true;
@@ -202,6 +157,15 @@ export function CreateBotScreen(props: {
       if (mountedRef.current) setBusy(false);
     }
   }, [canCreate, createOwnedBot, freePoints, paintId, props, trimmed, uiAudio, weaponId]);
+
+  const goBack = useCallback(() => {
+    uiAudio.playCue('uiBack');
+    if (step === 'look') {
+      setStep('nameBuild');
+      return;
+    }
+    props.onBack();
+  }, [props, step, uiAudio]);
 
   if (showAtCap) {
     return (
@@ -237,139 +201,122 @@ export function CreateBotScreen(props: {
     );
   }
 
-  const onBack = () => {
-    uiAudio.playCue('uiBack');
-    if (step === 'build') {
-      setStep('identity');
-      return;
-    }
-    props.onBack();
-  };
-
-  if (step === 'build') {
-    const left = pointsLeft(freePoints);
+  if (step === 'look') {
     return (
-      <ScreenChrome
-        testID="slot-create-bot"
-        scroll
-        footer={
-          <View style={styles.footer}>
-            <PrimaryButton
-              label={busy ? 'Creating…' : left > 0 ? 'Spend all 6 points' : 'Create bot'}
-              onPress={() => {
-                void onCreate();
-              }}
-              disabled={!canCreate}
-              busy={busy}
-              onDisabledPress={() => uiAudio.playCue('uiError')}
-              testID="create-bot-submit"
-            />
-            <Text style={styles.helper} allowFontScaling testID="create-bot-helper">
-              Bot {nextSlot} of {cap} · frame parts can be swapped later in Customise
-            </Text>
-          </View>
-        }
-      >
-        <View style={styles.form}>
-          <ScreenHeader
-            title="Create Bot"
-            onBack={onBack}
-            right={<CoinBalance testID="create-bot-coin-balance" />}
-            testID="create-bot-header"
+      <CustomiseScreen
+        mode="create"
+        onBack={goBack}
+        createDraft={{
+          displayName: trimmed || name,
+          paintId,
+          weaponId,
+          freePoints,
+          helperText: `Bot ${nextSlot} of ${cap} · frame parts can be swapped later in Customise`,
+          busy,
+          error,
+          onPaintChange: (id) => {
+            setPaintId(id);
+            setError(null);
+          },
+          onWeaponChange: (id) => {
+            setWeaponId(id);
+            setError(null);
+          },
+          onNameChange: (next) => {
+            setName(clampBotNameDraft(next));
+            setError(null);
+          },
+          onCreate: () => {
+            void onCreate();
+          },
+        }}
+        createProgress={
+          <CreateBotProgress
+            step="look"
+            onSelectStep={(s) => {
+              if (s === 'nameBuild') {
+                uiAudio.playCue('uiBack');
+                setStep('nameBuild');
+              }
+            }}
           />
-          <View style={[styles.preview, styles.previewSmall]} testID="create-bot-preview">
+        }
+      />
+    );
+  }
+
+  const primaryLabel = !nameOk ? 'Name your bot' : left > 0 ? 'Spend all 6 points' : 'Next: Look →';
+  const primaryDisabled = !canAdvanceToLook;
+  const showNameError = nameEmptyAttempt && !nameOk;
+
+  return (
+    <ScreenChrome
+      testID="slot-create-bot"
+      scroll={false}
+      footer={
+        <View style={styles.footer}>
+          <Text style={styles.helper} allowFontScaling testID="create-bot-helper">
+            Bot {nextSlot} of {cap} · your 6 points lock when the bot is created
+          </Text>
+          <PrimaryButton
+            label={primaryLabel}
+            onPress={() => {
+              if (!nameOk) {
+                setNameEmptyAttempt(true);
+                uiAudio.playCue('uiError');
+                return;
+              }
+              if (left > 0) {
+                uiAudio.playCue('uiError');
+                return;
+              }
+              uiAudio.playCue('uiConfirm');
+              setError(null);
+              setStep('look');
+            }}
+            disabled={primaryDisabled}
+            onDisabledPress={() => {
+              if (!nameOk) setNameEmptyAttempt(true);
+              uiAudio.playCue('uiError');
+            }}
+            style={styles.primary}
+            testID="create-bot-next"
+          />
+        </View>
+      }
+    >
+      <View style={styles.form}>
+        <ScreenHeader
+          title="Create Bot"
+          onBack={goBack}
+          right={<CoinBalance testID="create-bot-coin-balance" />}
+          testID="create-bot-header"
+        />
+
+        <CreateBotProgress
+          step="nameBuild"
+          onSelectStep={() => {
+            /* already on step 1 */
+          }}
+        />
+
+        <View style={styles.hero} testID="create-bot-preview">
+          <View style={styles.spriteBox}>
             <BotAssemblerSlot
               loadout={{ chassisId: 'chassis-basic', paintId, weaponId }}
               facing="right"
               paintId={paintId}
               weaponId={weaponId}
               motionPose="idle"
-              size={84}
+              size={CREATE_BOT_LAYOUT.spriteBox}
               label="New bot preview"
               testID="create-bot-assembler"
             />
           </View>
-          <BuildSteppers
-            free={freePoints}
-            onChangeFree={onChangeFree}
-            weaponId={weaponId}
-            previousSec={prevSec}
-            mode="create"
-            testID="create-bot-build"
-          />
-          {error ? (
-            <Text style={styles.error} allowFontScaling testID="create-bot-error">
-              {error}
-            </Text>
-          ) : null}
-        </View>
-      </ScreenChrome>
-    );
-  }
-
-  return (
-    <ScreenChrome
-      testID="slot-create-bot"
-      scroll
-      footer={
-        <View style={styles.footer}>
-          <PrimaryButton
-            label="Next"
-            onPress={() => {
-              if (!canNext) {
-                uiAudio.playCue('uiError');
-                return;
-              }
-              uiAudio.playCue('uiConfirm');
-              setStep('build');
-            }}
-            disabled={!canNext}
-            onDisabledPress={() => uiAudio.playCue('uiError')}
-            testID="create-bot-next"
-          />
-          <Text style={styles.helper} allowFontScaling testID="create-bot-helper">
-            Bot {nextSlot} of {cap}
-          </Text>
-        </View>
-      }
-    >
-      {/* Single child avoids ScreenChrome scrollContent gap:16 stacking that
-          pushed the weapon strip under the fold on phone capture stills. */}
-      <View style={styles.form}>
-        <ScreenHeader
-          title="Create Bot"
-          onBack={onBack}
-          right={<CoinBalance testID="create-bot-coin-balance" />}
-          testID="create-bot-header"
-        />
-
-        <View style={styles.preview} testID="create-bot-preview">
-          <BotAssemblerSlot
-            loadout={{
-              chassisId: 'chassis-basic',
-              paintId,
-              weaponId,
-            }}
-            facing="right"
-            paintId={paintId}
-            weaponId={weaponId}
-            motionPose="idle"
-            size={BOT_SIZE}
-            label="New bot preview"
-            testID="create-bot-assembler"
-          />
-        </View>
-
-        <View style={styles.nameBlock}>
-          <View style={styles.nameHeader}>
+          <View style={styles.nameCol}>
             <Text style={styles.sectionLabel} allowFontScaling>
               Name
             </Text>
-            <Text style={styles.nameHint} allowFontScaling>
-              Random — tap to edit · {BOT_DISPLAY_NAME_MAX_LEN} max
-            </Text>
-          </View>
-          <View style={styles.nameRow}>
             {!nameReady ? (
               <ActivityIndicator
                 color={garageTag.graphite}
@@ -377,69 +324,57 @@ export function CreateBotScreen(props: {
                 accessibilityLabel="Loading name"
               />
             ) : (
-              <TextInput
-                value={name}
-                onChangeText={(v) => {
-                  setName(clampBotNameDraft(v));
-                  setError(null);
-                }}
-                maxLength={BOT_DISPLAY_NAME_MAX_LEN}
-                placeholder="Bot name"
-                placeholderTextColor={garageTag.steel}
-                style={styles.nameInput}
-                testID="create-bot-name"
-                accessibilityLabel="Bot name"
-                {...BOT_NAME_INPUT_IME_PROPS}
-              />
+              <View>
+                <TextInput
+                  value={name}
+                  onChangeText={(v) => {
+                    setName(clampBotNameDraft(v));
+                    setError(null);
+                    setNameEmptyAttempt(false);
+                  }}
+                  maxLength={BOT_DISPLAY_NAME_MAX_LEN}
+                  placeholder="Bot name"
+                  placeholderTextColor={garageTag.labelInk}
+                  style={[styles.nameInput, showNameError ? styles.nameInputError : null]}
+                  testID="create-bot-name"
+                  accessibilityLabel="Bot name"
+                  {...BOT_NAME_INPUT_IME_PROPS}
+                />
+                <Text style={styles.nameCounter} allowFontScaling testID="create-bot-name-count">
+                  {trimmed.length}/{BOT_DISPLAY_NAME_MAX_LEN}
+                </Text>
+              </View>
             )}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Reroll name"
+              accessibilityLabel="New name"
               onPress={() => {
                 uiAudio.playUiTap();
                 void rollName();
               }}
-              style={styles.dice}
+              style={styles.reroll}
               testID="create-bot-reroll"
             >
-              <Text style={styles.diceGlyph} allowFontScaling>
-                ⚄
+              <Text style={styles.rerollText} allowFontScaling>
+                ⚄ New name
               </Text>
             </Pressable>
+            {showNameError ? (
+              <Text style={styles.nameHintError} allowFontScaling testID="create-bot-name-hint">
+                Name your bot
+              </Text>
+            ) : null}
           </View>
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel} allowFontScaling>
-            Starting paint
-          </Text>
-          <PartPickerStrip
-            cards={paints}
-            initialIndex={paintInitial}
-            onSelect={(id) => {
-              uiAudio.playCue('uiSnap');
-              setPaintId(id);
-            }}
-            onSnapIndexChange={() => uiAudio.playCue('uiSnap')}
-            testID="create-bot-paint-strip"
-          />
-        </View>
-
-        <View style={styles.section} testID="create-bot-weapon-section">
-          <Text style={styles.sectionLabel} allowFontScaling>
-            Starting weapon
-          </Text>
-          <PartPickerStrip
-            cards={weapons}
-            initialIndex={weaponInitial}
-            onSelect={(id) => {
-              uiAudio.playCue('uiSnap');
-              setWeaponId(id);
-            }}
-            onSnapIndexChange={() => uiAudio.playCue('uiSnap')}
-            testID="create-bot-weapon-strip"
-          />
-        </View>
+        <BuildSteppers
+          free={freePoints}
+          onChangeFree={onChangeFree}
+          weaponId={weaponId}
+          previousSec={prevSec}
+          mode="create"
+          testID="create-bot-build"
+        />
 
         {error ? (
           <Text
@@ -459,102 +394,108 @@ export function CreateBotScreen(props: {
 
 const styles = StyleSheet.create({
   form: {
+    flex: 1,
     gap: 10,
-    paddingBottom: 4,
+    minHeight: 0,
   },
-  preview: {
-    height: PREVIEW_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 3,
+  hero: {
+    width: '100%',
+    maxWidth: CREATE_BOT_LAYOUT.heroWidth,
+    height: CREATE_BOT_LAYOUT.heroHeight,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    gap: 12,
+    borderWidth: garageTag.outline,
     borderColor: garageTag.graphite,
-    borderRadius: 12,
+    borderRadius: garageTag.cutCorner,
     backgroundColor: garageTag.paper,
     overflow: 'hidden',
+    padding: 8,
   },
-  previewSmall: {
-    height: 84,
+  spriteBox: {
+    width: CREATE_BOT_LAYOUT.spriteBox * 0.68 + 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  nameBlock: {
+  nameCol: {
+    flex: 1,
     gap: 6,
-  },
-  nameHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: 8,
+    justifyContent: 'center',
   },
   sectionLabel: {
     fontWeight: '800',
-    fontSize: 13,
+    fontSize: garageTag.type.label,
     letterSpacing: 1,
     textTransform: 'uppercase',
     color: garageTag.graphite,
   },
-  nameHint: {
-    flexShrink: 1,
-    fontWeight: '700',
-    fontSize: 10,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: garageTag.steel,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-  },
   nameLoading: {
-    flex: 1,
-    height: 48,
+    height: CREATE_BOT_LAYOUT.nameInputHeight,
   },
-  // No textTransform here: Android controlled TextInput + textTransform/IME
-  // composition duplicates characters after a few keystrokes (same E13 as Customise).
   nameInput: {
-    flex: 1,
-    minHeight: 48,
+    width: '100%',
+    maxWidth: CREATE_BOT_LAYOUT.nameInputWidth,
+    minHeight: CREATE_BOT_LAYOUT.nameInputHeight,
     borderWidth: 3,
     borderColor: garageTag.graphite,
     borderRadius: 8,
     backgroundColor: garageTag.cream,
     paddingHorizontal: 12,
     fontWeight: '800',
-    fontSize: 16,
+    fontSize: garageTag.type.value,
     letterSpacing: 0.6,
     color: garageTag.graphite,
   },
-  dice: {
-    width: 48,
-    height: 48,
-    borderWidth: 3,
+  nameInputError: {
+    borderColor: garageTag.error,
+  },
+  nameCounter: {
+    position: 'absolute',
+    right: 8,
+    bottom: 6,
+    fontWeight: '700',
+    fontSize: garageTag.type.label,
+    color: garageTag.labelInk,
+  },
+  reroll: {
+    alignSelf: 'flex-start',
+    minHeight: 36,
+    paddingHorizontal: 10,
+    borderWidth: 2,
     borderColor: garageTag.graphite,
     borderRadius: 8,
     backgroundColor: garageTag.mustard,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  diceGlyph: {
-    fontSize: 22,
+  rerollText: {
+    fontWeight: '800',
+    fontSize: garageTag.type.label,
     color: garageTag.graphite,
   },
-  section: {
-    gap: 6,
+  nameHintError: {
+    fontWeight: '700',
+    fontSize: garageTag.type.label,
+    color: garageTag.error,
   },
   footer: {
     gap: 8,
   },
+  primary: {
+    minHeight: CREATE_BOT_LAYOUT.primaryHeight,
+  },
   helper: {
     textAlign: 'center',
-    fontSize: 11,
+    fontSize: garageTag.type.label,
     fontWeight: '600',
-    color: garageTag.steel,
+    color: garageTag.labelInk,
   },
   error: {
-    marginTop: 8,
+    marginTop: 4,
     textAlign: 'center',
     fontWeight: '700',
-    fontSize: 13,
-    color: '#B23A2E',
+    fontSize: garageTag.type.label,
+    color: garageTag.error,
   },
   fullBody: {
     flex: 1,
@@ -564,7 +505,7 @@ const styles = StyleSheet.create({
   },
   fullCopy: {
     fontWeight: '800',
-    fontSize: 16,
+    fontSize: garageTag.type.value,
     textTransform: 'uppercase',
     color: garageTag.graphite,
   },

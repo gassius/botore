@@ -2,10 +2,10 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { resolvePaintVisual } from '../src/assembler/paints';
-import { PROOF_PAINTS, PROOF_WEAPONS } from '../src/garage/loadout/proofCatalogue';
-import { CUSTOMISE_CAROUSEL } from '../src/garage-tag/snap/snapMetrics';
 import { resetCaptureIntentForTests } from '../src/design-capture/captureIntentState';
+import { CREATE_BOT_LAYOUT } from '../src/garage/create-bot/createBotLayout';
+import { CUSTOMISE_BOT_SIZE } from '../src/garage/customise/customiseSlots';
+import { garageTag } from '../src/garage-tag/tokens';
 
 const ROOT = process.cwd();
 
@@ -76,8 +76,11 @@ vi.mock('react-native-safe-area-context', async () => {
 });
 
 vi.mock('../src/bot/BotAssemblerSlot', () => ({
-  BotAssemblerSlot: (props: { testID?: string }) =>
-    React.createElement('BotAssemblerSlot', { testID: props.testID ?? 'bot' }),
+  BotAssemblerSlot: (props: { testID?: string; size?: number }) =>
+    React.createElement('BotAssemblerSlot', {
+      testID: props.testID ?? 'bot',
+      size: props.size,
+    }),
 }));
 
 vi.mock('../src/garage-tag/PartPickerStrip', () => ({
@@ -138,15 +141,50 @@ vi.mock('../src/garage/LoadoutSessionContext', () => ({
     botCap: botCapMock,
     suggestBotName,
     createOwnedBot,
+    loadout: {
+      hydration: 'ready',
+      dirty: false,
+      saving: false,
+      pendingLoadout: null,
+      confirmedLoadout: null,
+      displayName: null,
+      characterId: null,
+      lastError: null,
+      lastErrorCode: null,
+    },
+    canProgress: false,
+    selectPaint: vi.fn(),
+    selectWeapon: vi.fn(),
+    selectShape: vi.fn(),
+    discard: vi.fn(),
+    save: vi.fn(),
+    renameDisplayName: vi.fn(),
+    retryHydration: vi.fn(),
+    signOut: vi.fn(),
+    getFighterAttributes: vi.fn(),
   }),
 }));
 
 vi.mock('../src/first-run/FirstRunContext', () => ({
   useFirstRun: () => ({
-    muted: false,
-    musicEnabled: true,
-    effectsEnabled: true,
+    muted: true,
+    musicEnabled: false,
+    effectsEnabled: false,
+    customiseCaptureScenario: null,
   }),
+}));
+
+vi.mock('../src/coins', () => ({
+  CoinBalance: (props: { testID?: string }) =>
+    React.createElement('CoinBalance', { testID: props.testID }),
+  CoinPrice: () => null,
+  ConfirmPurchaseModal: () => null,
+  coinCopy: { notEnough: '', needHave: () => '' },
+  useCoinBalance: () => ({ balance: 260 }),
+}));
+
+vi.mock('../src/session-failure/useForcedSessionFailure', () => ({
+  useForcedSessionFailure: () => null,
 }));
 
 import TestRenderer, { ReactTestRenderer, act } from 'react-test-renderer';
@@ -167,7 +205,7 @@ function tryFindByTestId(root: ReactTestRenderer, testID: string) {
   }
 }
 
-describe('D6 Create Bot view', () => {
+describe('D6 / 1amjtrf0x3m Create Bot view', () => {
   let renderer: ReactTestRenderer | null = null;
 
   beforeEach(() => {
@@ -206,28 +244,30 @@ describe('D6 Create Bot view', () => {
     }
   });
 
-  it('keeps name max via BOT_DISPLAY_NAME_MAX_LEN and CreateBot route wired from Ludus', () => {
+  it('wires name+build step 1 then Customise create mode; no paint/weapon on step 1', () => {
     const screen = readSource('src/garage/screens/CreateBotScreen.tsx');
     expect(screen).toContain('BOT_DISPLAY_NAME_MAX_LEN');
     expect(screen).toContain('clampBotNameDraft');
     expect(screen).toContain('BOT_NAME_INPUT_IME_PROPS');
-    expect(screen).not.toContain('NAME_MAX = 12');
     expect(screen).toContain('create-bot-name');
     expect(screen).toContain('create-bot-reroll');
     expect(screen).toContain('create-bot-next');
-    expect(screen).toContain('create-bot-submit');
     expect(screen).toContain('create-bot-helper');
-    expect(screen).toContain('create-bot-weapon-strip');
     expect(screen).toContain('create-bot-build');
-    expect(screen).toContain('suggestBotName');
-    expect(screen).toContain('createOwnedBot');
-    expect(screen).toContain('busy={busy}');
-    expect(screen).toContain('createInFlight');
-    expect(screen).toContain('accessibilityRole="alert"');
-    expect(screen).toContain('freePoints');
-    // Art: preview must stay short enough that the weapon strip sits above Create.
-    expect(screen).toMatch(/PREVIEW_HEIGHT = 1[0-6]\d/);
-    expect(screen).not.toMatch(/PREVIEW_HEIGHT = 250/);
+    expect(screen).toContain('mode="create"');
+    expect(screen).toContain('CREATE_BOT_LAYOUT');
+    expect(screen).not.toContain('create-bot-weapon-strip');
+    expect(screen).not.toContain('Starting paint');
+    expect(CREATE_BOT_LAYOUT.spriteBox).toBe(218);
+    expect(CREATE_BOT_LAYOUT.labelInk).toBe('#5E574C');
+    expect(garageTag.labelInk).toBe('#5E574C');
+    // Step 2 reuses Customise bot size (3f wins).
+    expect(CUSTOMISE_BOT_SIZE).toBe(240);
+
+    const customise = readSource('src/garage/screens/CustomiseScreen.tsx');
+    expect(customise).toContain("mode === 'create'");
+    expect(customise).toContain('create-bot-look-tabs');
+    expect(customise).toContain('create-bot-submit');
 
     const slot = readSource('src/first-run/slots/CreateBotSlot.tsx');
     expect(slot).toContain('CreateBotScreen');
@@ -270,7 +310,7 @@ describe('D6 Create Bot view', () => {
     expect(findByTestId(renderer!, 'create-bot-next').props.disabled).toBe(true);
   });
 
-  async function goToBuildStep() {
+  async function goToLookStep() {
     await act(async () => {
       findByTestId(renderer!, 'create-bot-next').props.onPress();
     });
@@ -327,6 +367,38 @@ describe('D6 Create Bot view', () => {
     expect(tryFindByTestId(renderer!, 'create-bot-submit')).toBeNull();
   });
 
+  it('advances to look step then creates; keeps paint/weapon on draft', async () => {
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <SafeAreaProvider>
+          <CreateBotScreen onCreated={onCreated} onBack={onBack} />
+        </SafeAreaProvider>,
+      );
+    });
+
+    expect(findByTestId(renderer!, 'create-bot-build')).toBeTruthy();
+    expect(tryFindByTestId(renderer!, 'create-bot-look-tabs')).toBeNull();
+
+    await goToLookStep();
+
+    expect(findByTestId(renderer!, 'create-bot-look-tabs')).toBeTruthy();
+    expect(findByTestId(renderer!, 'create-bot-submit')).toBeTruthy();
+    expect(findByTestId(renderer!, 'create-bot-assembler').props.size).toBe(CUSTOMISE_BOT_SIZE);
+
+    await act(async () => {
+      findByTestId(renderer!, 'create-bot-submit').props.onPress();
+    });
+
+    expect(createOwnedBot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        freePoints: { str: 2, spd: 1, agi: 1, sta: 2 },
+        paint: 'paint-cobalt',
+        weapon: 'weapon-sword',
+      }),
+    );
+    expect(onCreated).toHaveBeenCalledTimes(1);
+  });
+
   it('shows error and clears busy when createOwnedBot rejects', async () => {
     createOwnedBot.mockRejectedValueOnce(new Error('network'));
 
@@ -337,7 +409,7 @@ describe('D6 Create Bot view', () => {
         </SafeAreaProvider>,
       );
     });
-    await goToBuildStep();
+    await goToLookStep();
 
     await act(async () => {
       findByTestId(renderer!, 'create-bot-submit').props.onPress();
@@ -350,7 +422,7 @@ describe('D6 Create Bot view', () => {
     expect(onCreated).not.toHaveBeenCalled();
   });
 
-  it('calls onCreated once on success and latches double-tap', async () => {
+  it('latches double-tap on Create bot', async () => {
     let resolveCreate!: (v: { ok: true; characterId: string }) => void;
     createOwnedBot.mockImplementationOnce(
       () =>
@@ -366,7 +438,7 @@ describe('D6 Create Bot view', () => {
         </SafeAreaProvider>,
       );
     });
-    await goToBuildStep();
+    await goToLookStep();
 
     await act(async () => {
       findByTestId(renderer!, 'create-bot-submit').props.onPress();
@@ -374,11 +446,6 @@ describe('D6 Create Bot view', () => {
     });
 
     expect(createOwnedBot).toHaveBeenCalledTimes(1);
-    expect(createOwnedBot).toHaveBeenCalledWith(
-      expect.objectContaining({
-        freePoints: { str: 2, spd: 1, agi: 1, sta: 2 },
-      }),
-    );
 
     await act(async () => {
       resolveCreate({ ok: true, characterId: 'player-dev-2' });

@@ -84,21 +84,21 @@ export function BuildSteppers({
     <View style={styles.root} testID={testID}>
       <View style={styles.stepHeader}>
         <Text style={styles.stepLabel} allowFontScaling>
-          {mode === 'retune' ? 'RETUNE' : '2  BUILD'}
+          {mode === 'retune' ? 'RETUNE' : 'BUILD'}
         </Text>
         <View
           style={[styles.counter, left === 0 ? styles.counterDone : null]}
           accessibilityLabel={`${left} points left`}
           testID={`${testID}-points-left`}
         >
-          <Text style={styles.counterText} allowFontScaling={false}>
+          <Text style={styles.counterText} allowFontScaling maxFontSizeMultiplier={1.2}>
             {left} left
           </Text>
         </View>
       </View>
 
       <Text style={styles.leanCopy} allowFontScaling numberOfLines={2}>
-        {frameLeanCopy}
+        {mode === 'create' ? 'grey = frame · gold = yours' : frameLeanCopy}
       </Text>
 
       <View style={styles.presets} testID={`${testID}-presets`}>
@@ -180,7 +180,7 @@ export function BuildSteppers({
       </View>
 
       <Text style={styles.secTitle} allowFontScaling>
-        SECONDARIES
+        {mode === 'create' ? 'SECONDARIES with Sword · change it on the next step' : 'SECONDARIES'}
       </Text>
       <View style={styles.secGrid} testID={`${testID}-secondaries`}>
         {SEC_ORDER.map((id) => {
@@ -190,18 +190,19 @@ export function BuildSteppers({
           const up = changed && value > (prev as number);
           return (
             <View key={id} style={styles.secCell} testID={`${testID}-sec-${id}`}>
-              <Text style={styles.secLabel} allowFontScaling={false}>
+              <Text style={styles.secLabel} allowFontScaling maxFontSizeMultiplier={1.2}>
                 {ATTR_FACEOFF[id]}
               </Text>
               {changed ? (
                 <Text
-                  style={[styles.secDelta, { color: up ? '#1F6B3A' : garageTag.error }]}
-                  allowFontScaling={false}
+                  style={[styles.secDelta, { color: up ? garageTag.gain : garageTag.loss }]}
+                  allowFontScaling
+                  maxFontSizeMultiplier={1.2}
                 >
                   {prev} → {value}
                 </Text>
               ) : (
-                <Text style={styles.secValue} allowFontScaling={false}>
+                <Text style={styles.secValue} allowFontScaling maxFontSizeMultiplier={1.2}>
                   {value}
                 </Text>
               )}
@@ -250,13 +251,13 @@ const styles = StyleSheet.create({
   },
   counterText: {
     fontWeight: '800',
-    fontSize: 11,
+    fontSize: garageTag.type.label,
     color: garageTag.graphite,
   },
   leanCopy: {
     fontWeight: '600',
-    fontSize: 8,
-    color: garageTag.steel,
+    fontSize: garageTag.type.label,
+    color: garageTag.labelInk,
   },
   presets: {
     flexDirection: 'row',
@@ -264,20 +265,22 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   preset: {
-    minHeight: 24,
+    minWidth: 62,
+    minHeight: 36,
     paddingHorizontal: 8,
     borderRadius: 4,
     borderWidth: 2,
     borderColor: garageTag.graphite,
     backgroundColor: garageTag.white,
     justifyContent: 'center',
+    alignItems: 'center',
   },
   presetOn: {
     backgroundColor: garageTag.mustard,
   },
   presetText: {
     fontWeight: '700',
-    fontSize: 10,
+    fontSize: garageTag.type.label,
     color: garageTag.graphite,
   },
   presetTextOn: {
@@ -289,7 +292,7 @@ const styles = StyleSheet.create({
   stepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 54,
+    minHeight: 50,
     gap: 8,
   },
   stepBtn: {
@@ -311,7 +314,7 @@ const styles = StyleSheet.create({
     color: garageTag.graphite,
   },
   stepBtnMarkOff: {
-    color: garageTag.steel,
+    color: garageTag.labelInk,
   },
   stepMid: {
     flex: 1,
@@ -319,13 +322,13 @@ const styles = StyleSheet.create({
   },
   stepName: {
     fontWeight: '700',
-    fontSize: 11,
+    fontSize: garageTag.type.label,
     letterSpacing: 0.4,
     color: garageTag.graphite,
   },
   stepTotal: {
     fontWeight: '800',
-    fontSize: 16,
+    fontSize: garageTag.type.value,
     fontVariant: ['tabular-nums'],
     color: garageTag.graphite,
   },
@@ -349,9 +352,9 @@ const styles = StyleSheet.create({
   secTitle: {
     marginTop: 4,
     fontWeight: '800',
-    fontSize: 11,
-    letterSpacing: 0.8,
-    color: garageTag.steel,
+    fontSize: garageTag.type.label,
+    letterSpacing: 0.4,
+    color: garageTag.labelInk,
   },
   secGrid: {
     flexDirection: 'row',
@@ -361,26 +364,28 @@ const styles = StyleSheet.create({
   secCell: {
     width: '31%',
     minWidth: 100,
+    minHeight: 44,
     borderWidth: 1,
     borderColor: garageTag.paper,
     borderRadius: 4,
     paddingHorizontal: 6,
     paddingVertical: 4,
+    justifyContent: 'center',
   },
   secLabel: {
-    fontWeight: '700',
-    fontSize: 9,
-    color: garageTag.steel,
+    fontWeight: '800',
+    fontSize: garageTag.type.label,
+    color: garageTag.labelInk,
   },
   secValue: {
     fontWeight: '800',
-    fontSize: 14,
+    fontSize: garageTag.type.value,
     fontVariant: ['tabular-nums'],
     color: garageTag.graphite,
   },
   secDelta: {
     fontWeight: '700',
-    fontSize: 12,
+    fontSize: garageTag.type.label,
     fontVariant: ['tabular-nums'],
   },
 });
